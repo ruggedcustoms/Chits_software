@@ -1593,14 +1593,14 @@ function fAdjCard(f){const p=P(f.pid),tk=fTickets(f),def=fReadyTk(f);
  return`<div class="card"><h2 style="margin-top:0">Adjust advance receipt F${f.no} to a regular receipt</h2><p><b>${esc(pnt(f))}</b>. Balance to adjust: <b>${inr(fBal(f))}</b>.</p>
  ${tk.length?`<div id="err2" class="err" hidden></div><div class="fg"><label class="f w2">Group and ticket *<select id="fa_t">${tk.map(x=>`<option value="${x.g.id}|${x.e.ticket}" ${def&&def.e.id===x.e.id?'selected':''}>${esc(x.g.name)}, ticket ${x.e.ticket} (${x.g.start>today()?'starts '+dmy(x.g.start):'started '+dmy(x.g.start)})</option>`).join('')}</select></label>
  <label class="f">Adjust date *<input type="date" id="fa_d" value="${today()}"></label><label class="f">Amount to adjust (₹) *<input type="number" id="fa_a" value="${fBal(f)}"></label></div>
- <p class="muted">A group that has not started cannot be adjusted yet. To split the money between two tickets, adjust part now and the rest again.</p>
+ <p class="muted">The adjust date may be before the group starts, as in the old software. To split the money between two tickets, adjust part now and the rest again.</p>
  <div class="row"><button class="btn" onclick="fAdjGo()">Adjust to regular receipt</button><button class="btn g" onclick="F.fAdj='';render()">Close</button></div>`
  :`<p class="muted">${esc(p?p.name:'')} is not enrolled in any chit group yet. Enroll the subscriber first, then come back.</p><div class="row"><button class="btn" onclick="go('enroll','form')">Enroll the subscriber</button><button class="btn g" onclick="F.fAdj='';render()">Close</button></div>`}</div>`}
 function fApply(f,gid,t,amt,date){const e=enrollOf(gid,t),g=G(gid),r={id:uid(),no:++S.seq.r,date,mode:'Advance receipt adjustment',gid,ticket:t,pid:e.pid,tr:'F'+f.no,trDate:'',agent:f.agent||'',amount:amt,penalty:0,enrolFee:0,bankCharge:0,otherCharge:0,reason:'Adjusted from advance receipt F'+f.no+' dated '+dmy(f.date),chq:{no:'',bank:'',date:'',place:''},cancel:false,insts:[],fut:f.id};
  S.receipts.push(rcFy(r));(f.adj=f.adj||[]).push({rid:r.id,amt,date,gid,t});log('Advance receipt F'+f.no+' adjusted: receipt '+rcNo(r)+', '+inr(amt)+' to '+g.name+' ticket '+t);return r}
 function fAdjGo(){const f=S.future.find(x=>x.id===F.fAdj),[gid,ts]=$('fa_t').value.split('|'),t=+ts,g=G(gid),date=$('fa_d').value,amt=num($('fa_a').value),e=g&&enrollOf(gid,t);
  const bad=m=>{const x=$('err2');x.textContent=m;x.hidden=false;x.scrollIntoView({block:'center'})};
- if(!date)return bad('Enter the adjust date.');if(date<g.start)return bad(g.name+' starts on '+dmy(g.start)+'. Choose that date or later.');
+ if(!date)return bad('Enter the adjust date.');/* the old software dates some adjustments a few days before the group starts, as paid before the first installment */
  if(!e||e.pid!==f.pid)return bad('Choose one of this subscriber\'s tickets.');if(!(amt>0))return bad('Enter the amount to adjust.');if(amt>fBal(f)+0.005)return bad('The amount is more than the balance '+inr(fBal(f))+'.');
  const r=fApply(f,gid,t,amt,date);save();F.fAdj='';note('Adjusted '+inr(amt)+' to regular receipt '+rcNo(r)+' ('+g.name+', ticket '+t+').')}
 function fAdjustAll(){const ready=S.future.filter(f=>!f.cancel&&!f.dis&&fBal(f)>0.005&&fReadyTk(f));
