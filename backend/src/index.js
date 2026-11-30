@@ -14,6 +14,7 @@ import { platformRoutes } from './routes/platform.js';
 import { moneyRoutes } from './routes/money.js';
 import { reportRoutes } from './routes/reports.js';
 import { syncRoutes } from './routes/sync.js';
+import { officeRoutes } from './routes/office.js';
 
 async function health({ env, request }) {
   const start = Date.now();
@@ -30,7 +31,7 @@ const compile = ([method, path, handler, opts = {}]) => {
   return { method, re, names, handler, public: !!opts.public, member: !!opts.member, platform: !!opts.platform };
 };
 
-const routes = [['GET', '/api/health', health, { public: true }], ...authRoutes, ...masterRoutes, ...moneyRoutes, ...reportRoutes, ...syncRoutes, ...memberRoutes, ...platformRoutes].map(compile);
+const routes = [['GET', '/api/health', health, { public: true }], ...authRoutes, ...masterRoutes, ...moneyRoutes, ...reportRoutes, ...syncRoutes, ...officeRoutes, ...memberRoutes, ...platformRoutes].map(compile);
 
 // Staff and members who must first set their own password, and companies whose licence has expired
 // (read-only during the grace days), may do only these.

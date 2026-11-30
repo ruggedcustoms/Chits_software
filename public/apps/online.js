@@ -8,6 +8,10 @@
  *     changes to the API, then reloads S from the server, which is always the master copy.
  * The browser's own data is never touched, so "This browser only" mode still has it.
  *
+ * A company whose data has been moved to the server as one shared copy (see "Shared office data" below)
+ * works differently: S is loaded whole from the server and each save sends only what changed, so every
+ * page works as in the browser version.
+ *
  * Money in S is in rupees; the API uses whole paise. Percentages in S are plain numbers;
  * the API uses basis points (1% = 100).
  */
@@ -36,6 +40,17 @@
     tag.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:9999;background:#fff;border:1px solid #ccc;border-radius:16px;padding:6px 12px;font:13px sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.12)';
     tag.innerHTML = 'This browser\'s own data · <a href="#" onclick="cmSetMode(\'online\');return false">Switch to online</a>';
     document.body.appendChild(tag);
+    // A company whose data was moved to the server must not go on changing here, or the two copies would differ.
+    let moved = [];
+    try { moved = JSON.parse(store.get('cm-moved') || '[]'); } catch (e) { /* none */ }
+    const mv = moved.find((m) => m.key === KEY);
+    if (mv) {
+      // Everything is online now: go straight to the shared data.
+      store.set(MODE_KEY, 'online');
+      location.replace(location.pathname + (mv.co ? '?co=' + encodeURIComponent(mv.co) : ''));
+      storeStale = true;
+      storeBar('The data of ' + esc(mv.name || 'this company') + ' was moved to the server on ' + new Date(mv.at).toLocaleDateString('en-IN') + '. Changes made here are NOT saved. <button class="btn sm" onclick="cmSetMode(\'online\')">Go to the shared data</button>');
+    }
     return;
   }
 
@@ -210,7 +225,7 @@
     let data = {};
     try { data = await res.json(); } catch (e) { /* empty reply */ }
     if (res.status === 401 && path !== '/auth/login') { signedOut(data.error || 'Please sign in again.'); throw new Error(data.error || 'Please sign in again.'); }
-    if (!res.ok) throw new Error(data.error || 'The server could not do this (' + res.status + ').');
+    if (!res.ok) { const e = new Error(data.error || 'The server could not do this (' + res.status + ').'); e.status = res.status; throw e; }
     return data;
   }
 
@@ -356,7 +371,7 @@
     for (const p of c.remove.persons) await api('DELETE', '/persons/' + p.id);
   }
 
-  function showBusy(on) {
+  function showBusy(on, text) {
     let el = document.getElementById('cm-busy');
     if (!el) {
       el = document.createElement('div');
@@ -366,6 +381,7 @@
       el.innerHTML = '<span style="background:#12766b;color:#fff;padding:8px 16px;border-radius:20px;font:600 14px sans-serif">Saving to the server…</span>';
       document.body.appendChild(el);
     }
+    el.firstChild.textContent = text || 'Saving to the server…';
     el.hidden = !on;
   }
 
@@ -474,6 +490,13 @@
 
   // ---- sign in and out ----
   function signedOut(msg) {
+    SH.on = false;
+    SH.base = null;
+    SH.st = null;
+    SF.list = null;
+    SF.give = null;
+    const chip = document.getElementById('cm-sync');
+    if (chip) chip.hidden = true;
     LIC = null;
     window.cmBrand = BRAND;
     showLicence();
@@ -533,7 +556,7 @@
     try {
       await api('POST', '/auth/password', { current_password: MUST.cur, new_password: a });
       MUST = null;
-      await loadAll();
+      await startAll();
       flash = null;
       go(firstPage());
     } catch (e) {
@@ -553,7 +576,7 @@
       store.set(CO_KEY, co);
       store.set(TOKEN_CO_KEY, co || '');
       if (r.must_change) { MUST = { cur: p }; render(); return; }
-      await loadAll();
+      await startAll();
       flash = null;
       go(firstPage());
     } catch (e) {
@@ -568,24 +591,645 @@
     signedOut();
   }
 
+  // ======================================================================================
+  // Shared office data (routes/office.js on the server).
+  // The company's whole office data is kept on the server as one shared copy, so every page works exactly
+  // as in the browser version, from any computer. Each save sends only what changed (records added,
+  // changed or removed). Every save names the version it started from; if another computer saved first,
+  // this page fetches that change, puts its own on top and sends it again. Other computers' changes are
+  // picked up every few seconds.
+  // ======================================================================================
+  const SH = { on: false, st: null, ver: 0, snap: 0, base: null, kept: {}, canEdit: false, busy: false, offline: false, retry: 0, local: null };
+  // Logins and roles come from the server in this mode, so the browser version's own lists are kept aside.
+  const EXCL = ['staff', 'roles', 'lock', 'appLogins'];
+  const COMPACT_AFTER = 300;   // changes after which a fresh whole copy is saved, so pages load quickly
+  const BIG = 1500000;         // a save larger than this goes up as a whole copy
+  const MOVED_KEY = 'cm-moved';
+
+  const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  function kindOf(v) {
+    if (Array.isArray(v)) {
+      if (!v.length) return 'list';
+      const seen = new Set();
+      for (const x of v) {
+        if (!isObj(x) || x.id == null) return 'list';
+        const k = String(x.id);
+        if (seen.has(k)) return 'list';
+        seen.add(k);
+      }
+      return 'ids';
+    }
+    return isObj(v) ? 'obj' : 'val';
+  }
+  // How each part of the data looked at the last version this page has, as text, to find what changed.
+  function entryOf(v) {
+    const t = kindOf(v);
+    if (t === 'ids') return { t, m: new Map(v.map((x) => [String(x.id), JSON.stringify(x)])) };
+    if (t === 'list') return { t, a: v.map((x) => JSON.stringify(x)) };
+    if (t === 'obj') return { t, m: new Map(Object.keys(v).filter((s) => v[s] !== undefined).map((s) => [s, JSON.stringify(v[s])])) };
+    return { t, j: JSON.stringify(v) };
+  }
+  function valueOf(e) {
+    if (e.t === 'ids') return [...e.m.values()].map((j) => JSON.parse(j));
+    if (e.t === 'list') return e.a.map((j) => JSON.parse(j));
+    if (e.t === 'obj') { const o = {}; for (const [s, j] of e.m) o[s] = JSON.parse(j); return o; }
+    return JSON.parse(e.j);
+  }
+  const entryText = (e) => (e.t === 'ids' ? '[' + [...e.m.values()].join(',') + ']' : e.t === 'list' ? '[' + e.a.join(',') + ']'
+    : e.t === 'obj' ? '{' + [...e.m].map(([s, j]) => JSON.stringify(s) + ':' + j).join(',') + '}' : e.j);
+  const emptyEntry = (e) => (e.t === 'ids' && !e.m.size) || (e.t === 'list' && !e.a.length);
+  function baseOf(obj) {
+    const b = new Map();
+    for (const k of Object.keys(obj)) if (!EXCL.includes(k) && obj[k] !== undefined) b.set(k, entryOf(obj[k]));
+    return b;
+  }
+
+  // What changed between the last version and the data on screen, as a list of steps.
+  function diff(base, obj) {
+    const ops = [];
+    for (const k of new Set([...base.keys(), ...Object.keys(obj)])) {
+      if (EXCL.includes(k)) continue;
+      const v = obj[k], b = base.get(k);
+      if (v === undefined) { if (b) ops.push({ k, o: 'unset' }); continue; }
+      const t = kindOf(v);
+      let bt = b && b.t;
+      if (b && bt !== t && emptyEntry(b) && (t === 'ids' || t === 'list')) bt = t;
+      if (!b || bt !== t) { ops.push({ k, o: 'set', v }); continue; }
+      if (t === 'ids') {
+        const seen = new Set();
+        for (const x of v) { const id = String(x.id); seen.add(id); if (!b.m || b.m.get(id) !== JSON.stringify(x)) ops.push({ k, o: 'put', v: x }); }
+        if (b.m) for (const id of b.m.keys()) if (!seen.has(id)) ops.push({ k, o: 'del', id });
+      } else if (t === 'list') {
+        const cnt = new Map();
+        for (const j of b.a || []) cnt.set(j, (cnt.get(j) || 0) + 1);
+        for (const x of v) { const j = JSON.stringify(x), c = cnt.get(j); if (c) cnt.set(j, c - 1); else ops.push({ k, o: 'add', v: x }); }
+        for (const [j, c] of cnt) for (let i = 0; i < c; i++) ops.push({ k, o: 'rm', v: JSON.parse(j) });
+      } else if (t === 'obj') {
+        const subs = new Set(Object.keys(v).filter((s) => v[s] !== undefined));
+        for (const s of subs) if (b.m.get(s) !== JSON.stringify(v[s])) ops.push({ k, o: 'sub', s, v: v[s] });
+        for (const s of b.m.keys()) if (!subs.has(s)) ops.push({ k, o: 'unsub', s });
+      } else if (b.j !== JSON.stringify(v)) ops.push({ k, o: 'set', v });
+    }
+    return ops;
+  }
+
+  // Apply steps to the data. Every computer applies the same steps in the same order, so all end with the same data.
+  function applyOps(obj, ops) {
+    const idx = new Map();
+    const posOf = (k) => {
+      let m = idx.get(k);
+      if (!m) { m = new Map(); obj[k].forEach((x, i) => { if (isObj(x) && x.id != null && !m.has(String(x.id))) m.set(String(x.id), i); }); idx.set(k, m); }
+      return m;
+    };
+    for (const op of ops) {
+      const k = op.k;
+      if (op.o === 'reload') continue;
+      if (op.o === 'set') { obj[k] = op.v; idx.delete(k); continue; }
+      if (op.o === 'unset') { delete obj[k]; idx.delete(k); continue; }
+      if (op.o === 'sub' || op.o === 'unsub') {
+        if (!isObj(obj[k])) obj[k] = {};
+        if (op.o === 'sub') obj[k][op.s] = op.v; else delete obj[k][op.s];
+        continue;
+      }
+      if (!Array.isArray(obj[k])) { obj[k] = []; idx.delete(k); }
+      const a = obj[k];
+      if (op.o === 'put') {
+        const m = posOf(k), id = String(op.v.id), i = m.get(id);
+        if (i != null && isObj(a[i]) && String(a[i].id) === id) a[i] = op.v; else { m.set(id, a.length); a.push(op.v); }
+      } else if (op.o === 'del') {
+        const id = String(op.id);
+        obj[k] = a.filter((x) => !(isObj(x) && String(x.id) === id));
+        idx.delete(k);
+      } else if (op.o === 'add') {
+        a.push(op.v);
+      } else if (op.o === 'rm') {
+        const j = JSON.stringify(op.v), i = a.findIndex((x) => JSON.stringify(x) === j);
+        if (i >= 0) { a.splice(i, 1); idx.delete(k); }
+      }
+    }
+  }
+  // The same steps applied to the text copy of the last version.
+  function applyBase(base, ops) {
+    for (const op of ops) {
+      const k = op.k;
+      if (op.o === 'reload') continue;
+      if (op.o === 'set') { base.set(k, entryOf(op.v)); continue; }
+      if (op.o === 'unset') { base.delete(k); continue; }
+      const want = op.o === 'put' || op.o === 'del' ? 'ids' : op.o === 'add' || op.o === 'rm' ? 'list' : 'obj';
+      let e = base.get(k);
+      if (want !== 'obj' && (!e || (e.t !== want && emptyEntry(e)))) { e = want === 'ids' ? { t: 'ids', m: new Map() } : { t: 'list', a: [] }; base.set(k, e); }
+      if (!e || e.t !== want) {
+        const o = { [k]: e ? valueOf(e) : undefined };
+        applyOps(o, [op]);
+        base.set(k, entryOf(o[k]));
+        continue;
+      }
+      if (op.o === 'put') e.m.set(String(op.v.id), JSON.stringify(op.v));
+      else if (op.o === 'del') e.m.delete(String(op.id));
+      else if (op.o === 'add') e.a.push(JSON.stringify(op.v));
+      else if (op.o === 'rm') { const i = e.a.indexOf(JSON.stringify(op.v)); if (i >= 0) e.a.splice(i, 1); }
+      else if (op.o === 'sub') e.m.set(op.s, JSON.stringify(op.v));
+      else if (op.o === 'unsub') e.m.delete(op.s);
+    }
+  }
+
+  // ---- talking to the server ----
+  async function gzipBytes(text) { return new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); }
+  async function gunzipText(buf) { return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+  async function sha256(text) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)); return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join(''); }
+
+  async function shSend(method, path, body, type) {
+    let res;
+    try {
+      res = await fetch('/api' + path, { method, headers: Object.assign({ authorization: 'Bearer ' + token }, type ? { 'content-type': type } : {}), body });
+    } catch (e) { const x = new Error('No internet connection.'); x.offline = true; throw x; }
+    if (path.startsWith('/office-data/snapshot') && method === 'GET' && res.ok) return res;
+    let d = {};
+    try { d = await res.json(); } catch (e) { /* empty reply */ }
+    if (res.status === 401) { const m = d.error || 'Please sign in again.'; signedOut(m); const x = new Error(m); x.out = true; throw x; }
+    if (res.status === 409) return { conflict: true, version: d.version };
+    if (res.status >= 500) { const x = new Error(d.error || 'The server did not answer.'); x.offline = true; throw x; }
+    if (!res.ok) { const x = new Error(d.error || 'The server refused this (' + res.status + ').'); x.status = res.status; throw x; }
+    return d;
+  }
+  async function fetchSnap() {
+    const res = await shSend('GET', '/office-data/snapshot');
+    const ver = +res.headers.get('x-version'), sha = res.headers.get('x-sha') || '';
+    return { ver, sha, text: await gunzipText(await res.arrayBuffer()) };
+  }
+  const fetchChanges = (after) => shSend('GET', '/office-data/changes?after=' + after);
+
+  // The newest copy plus the changes after it.
+  async function loadLatest() {
+    for (let i = 0; i < 3; i++) {
+      const sn = await fetchSnap();
+      const data = JSON.parse(sn.text);
+      let ver = sn.ver;
+      const ch = await fetchChanges(ver);
+      if (ch.reload || ch.changes.some((c) => c.ops.some((o) => o.o === 'reload'))) continue;
+      for (const c of ch.changes) { applyOps(data, c.ops); ver = c.v; }
+      return { data, ver, snap: sn.ver };
+    }
+    throw new Error('The data kept changing while it loaded. Please reload the page.');
+  }
+
+  const resetCaches = () => { JC = null; BPL = null; RIX = null; RFY = null; };
+  function adopt(data, me) {
+    const fresh = norm(data);
+    fresh.roles = [{ id: 'r_online', name: me.role.name, sys: !!me.perms.all, perms: permsFor(me.perms) }];
+    ST.user = { id: me.user.id, name: me.user.name, user: me.user.username, roleId: 'r_online', active: true };
+    fresh.staff = [ST.user];
+    fresh.lock = {};
+    fresh.appLogins = {};
+    S = fresh;
+    resetCaches();
+  }
+  function keepAside(data) { SH.kept = {}; for (const k of EXCL) SH.kept[k] = data[k]; }
+
+  async function shStart(st) {
+    showBusy(true, 'Loading the company data…');
+    try {
+      const L = await loadLatest();
+      keepAside(L.data);
+      SH.base = baseOf(L.data);
+      SH.ver = L.ver;
+      SH.snap = L.snap;
+      SH.on = true;
+      SH.canEdit = !!st.me.can_edit && !(LIC && LIC.state === 'read-only');
+      adopt(L.data, st.me);
+    } finally { showBusy(false); }
+    // The same steps the browser version takes when it opens, then any one-time corrections.
+    initS(null);
+    dataFixes();
+    if (FIXMSG) { flash = { t: FIXMSG, k: '' }; FIXMSG = ''; }
+    shChip(SH.canEdit ? '' : 'view');
+  }
+
+  // ---- saving ----
+  function shSave() {
+    resetCaches();
+    if (!SH.on || !SH.base || !ST.user || !SH.canEdit) return;
+    setTimeout(shPush, 0);
+  }
+
+  async function shPush() {
+    if (!SH.on || !SH.canEdit) return;
+    if (SH.busy) { SH.again = true; return; }
+    SH.busy = true;
+    SH.again = false;
+    let done = false, conflicts = 0, msg = '';
+    try {
+      for (let round = 0; round < 8; round++) {
+        const ops = diff(SH.base, S);
+        if (!ops.length) { done = true; break; }
+        shChip('saving');
+        const text = JSON.stringify(ops);
+        let r;
+        if (text.length > BIG) {
+          const full = shText(S);
+          r = await shSend('PUT', '/office-data/snapshot?kind=full&base=' + SH.ver + '&sha=' + (await sha256(full)), await gzipBytes(full), 'application/octet-stream');
+          if (!r.conflict) { SH.base = baseOf(JSON.parse(full)); SH.ver = r.version; SH.snap = r.version; }
+        } else {
+          r = await shSend('POST', '/office-data/changes?base=' + SH.ver, text, 'application/json');
+          if (!r.conflict) { applyBase(SH.base, JSON.parse(text)); SH.ver = r.version; }
+        }
+        if (r.conflict) {
+          if (++conflicts > 5) throw new Error('Other computers are saving very often. Your change is kept on this screen and will be sent again shortly.');
+          const m = await shPull();
+          if (m && m.msgs.length) msg = m.msgs.join(' ');
+        }
+      }
+      SH.offline = false;
+      SH.retry = 0;
+    } catch (e) {
+      if (e.out) { SH.busy = false; return; }
+      if (e.offline) {
+        SH.offline = true;
+        SH.busy = false;
+        shChip('offline');
+        clearTimeout(SH.retryT);
+        SH.retryT = setTimeout(shPush, Math.min(60000, 5000 * ++SH.retry));
+        return;
+      }
+      // The server refused the change: show why and go back to the server's copy, so nothing is half-saved.
+      msg = 'This change could not be saved: ' + e.message + ' The screen now shows the data as saved on the server.';
+      S = Object.assign(norm(fromBase()), pickExcl(S));
+      resetCaches();
+      done = true;
+    }
+    SH.busy = false;
+    if (msg) { flash = { t: msg, k: 'bad' }; render(); }
+    if (SH.again) { SH.again = false; return shPush(); }
+    if (done) shChip('saved');
+    if (SH.ver - SH.snap >= COMPACT_AFTER) shCompact();
+  }
+
+  const pickExcl = (o) => { const r = {}; for (const k of EXCL) r[k] = o[k]; return r; };
+  function fromBase() { const o = {}; for (const [k, e] of SH.base) o[k] = valueOf(e); return o; }
+  // The whole data as text, with the browser version's own lists put back.
+  function shText(obj) { const o = Object.assign({}, obj, SH.kept); for (const k of EXCL) if (SH.kept[k] === undefined) delete o[k]; return JSON.stringify(o); }
+
+  // Fetch other computers' changes. Changes made on this screen and not yet saved are put back on top.
+  async function shPull() {
+    const ch = await fetchChanges(SH.ver);
+    const reload = ch.reload || ch.changes.some((c) => c.ops.some((o) => o.o === 'reload'));
+    if (!reload && !ch.changes.length) return null;
+    const mine = SH.canEdit ? diff(SH.base, S) : [];
+    let obj;
+    if (reload) {
+      const L = await loadLatest();
+      keepAside(L.data);
+      SH.base = baseOf(L.data);
+      SH.ver = L.ver;
+      SH.snap = L.snap;
+      obj = L.data;
+    } else if (!mine.length) {
+      for (const c of ch.changes) { applyOps(S, c.ops); applyBase(SH.base, c.ops); SH.ver = c.v; }
+      resetCaches();
+      return { msgs: [], who: whoOf(ch.changes) };
+    } else {
+      for (const c of ch.changes) { applyBase(SH.base, c.ops); SH.ver = c.v; }
+      obj = fromBase();
+    }
+    const theirSeq = JSON.parse(JSON.stringify(obj.seq || {}));
+    const isNew = (k, id) => { const e = SH.base.get(k); return !(e && e.t === 'ids' && e.m.has(String(id))); };
+    applyOps(obj, mine);
+    obj.seq = seqMax(theirSeq, obj.seq || {});
+    const msgs = renumber(obj, mine, isNew);
+    const keep = pickExcl(S);
+    S = Object.assign(norm(obj), keep);
+    resetCaches();
+    return { msgs, who: reload ? [] : whoOf(ch.changes) };
+  }
+  const whoOf = (cs) => [...new Set(cs.map((c) => c.by).filter(Boolean))];
+  function seqMax(a, b) {
+    const o = Object.assign({}, a, b);
+    for (const k of Object.keys(o)) {
+      if (typeof a[k] === 'number' && typeof b[k] === 'number') o[k] = Math.max(a[k], b[k]);
+      else if (isObj(a[k]) && isObj(b[k])) o[k] = seqMax(a[k], b[k]);
+    }
+    return o;
+  }
+  // Numbers given on this screen that another computer gave at the same moment get the next free number.
+  function renumber(obj, mine, isNew) {
+    const msgs = [];
+    const fresh = (k) => new Set(mine.filter((o) => o.k === k && o.o === 'put' && isNew(k, o.v.id)).map((o) => String(o.v.id)));
+    const rs = fresh('receipts');
+    if (rs.size && Array.isArray(obj.receipts)) {
+      const used = new Set(), max = {};
+      let maxNo = 0;
+      for (const r of obj.receipts) {
+        maxNo = Math.max(maxNo, +r.no || 0);
+        const x = rcFyOf(r);
+        if (!x) continue;
+        max[x.fy] = Math.max(max[x.fy] || 0, x.n);
+        if (!rs.has(String(r.id))) used.add(x.fy + '/' + x.n);
+      }
+      const nos = new Set(obj.receipts.filter((r) => !rs.has(String(r.id))).map((r) => +r.no));
+      for (const r of obj.receipts) {
+        if (!rs.has(String(r.id))) continue;
+        const x = rcFyOf(r);
+        if (x && r.fyNo && used.has(x.fy + '/' + x.n)) {
+          r.fyY = x.fy;
+          r.fyNo = ++max[x.fy];
+          msgs.push('Receipt ' + x.fy + '/' + x.n + ' was also used on another computer, so this one is now ' + x.fy + '/' + r.fyNo + '.');
+        }
+        if (x) used.add(r.fyY ? r.fyY + '/' + r.fyNo : x.fy + '/' + x.n);
+        if (r.no && nos.has(+r.no)) r.no = ++maxNo;
+        nos.add(+r.no);
+      }
+      if (obj.seq) obj.seq.r = Math.max(obj.seq.r || 0, maxNo);
+    }
+    const vs = fresh('vouchers');
+    if (vs.size && Array.isArray(obj.vouchers)) {
+      const max = {}, used = new Set();
+      for (const v of obj.vouchers) { max[v.kind] = Math.max(max[v.kind] || 0, +v.n || 0); if (!vs.has(String(v.id))) used.add(v.kind + '|' + v.n); }
+      for (const v of obj.vouchers) {
+        if (!vs.has(String(v.id)) || !used.has(v.kind + '|' + v.n)) { used.add(v.kind + '|' + v.n); continue; }
+        const was = v.no;
+        v.n = ++max[v.kind];
+        v.no = String(v.no || '').replace(/\d+\s*$/, String(v.n));
+        used.add(v.kind + '|' + v.n);
+        msgs.push('Voucher ' + was + ' was also used on another computer, so this one is now ' + v.no + '.');
+      }
+      if (obj.seq) { obj.seq.vch = obj.seq.vch || {}; for (const k of Object.keys(max)) obj.seq.vch[k] = Math.max(obj.seq.vch[k] || 0, max[k]); }
+    }
+    const ps = fresh('persons');
+    if (ps.size && Array.isArray(obj.persons)) {
+      let max = 0;
+      const used = new Set();
+      for (const p of obj.persons) { max = Math.max(max, +p.mno || 0); if (!ps.has(String(p.id))) used.add(+p.mno); }
+      for (const p of obj.persons) {
+        if (!ps.has(String(p.id)) || !p.mno || !used.has(+p.mno)) { used.add(+p.mno); continue; }
+        const was = p.mno;
+        p.mno = ++max;
+        used.add(p.mno);
+        msgs.push('Member number ' + was + ' was also given on another computer, so ' + (p.name || 'the new member') + ' is now member ' + p.mno + '.');
+      }
+      if (obj.seq) obj.seq.m = Math.max(obj.seq.m || 0, max);
+    }
+    const xs = fresh('payouts');
+    if (xs.size && Array.isArray(obj.payouts)) {
+      const max = {}, used = new Set();
+      const key = (x) => (x.series || '') + '|' + x.vno;
+      for (const x of obj.payouts) { max[x.series || ''] = Math.max(max[x.series || ''] || 0, +x.vno || 0); if (!xs.has(String(x.id))) used.add(key(x)); }
+      for (const x of obj.payouts) {
+        if (!xs.has(String(x.id)) || !x.vno || !used.has(key(x))) { used.add(key(x)); continue; }
+        const was = x.vno;
+        x.vno = ++max[x.series || ''];
+        used.add(key(x));
+        msgs.push('Payment voucher ' + was + ' was also used on another computer, so this one is now ' + x.vno + '.');
+      }
+      if (obj.seq) obj.seq.b = Math.max(obj.seq.b || 0, ...Object.values(max));
+    }
+    return msgs;
+  }
+
+  // A fresh whole copy now and then, so pages open without replaying hundreds of changes.
+  async function shCompact() {
+    if (SH.busy || !SH.canEdit) return;
+    SH.busy = true;
+    try {
+      const parts = [];
+      for (const [k, e] of SH.base) parts.push(JSON.stringify(k) + ':' + entryText(e));
+      for (const k of EXCL) if (SH.kept[k] !== undefined) parts.push(JSON.stringify(k) + ':' + JSON.stringify(SH.kept[k]));
+      const text = '{' + parts.join(',') + '}';
+      const ver = SH.ver;
+      const r = await shSend('PUT', '/office-data/snapshot?kind=compact&base=' + ver + '&sha=' + (await sha256(text)), await gzipBytes(text), 'application/octet-stream');
+      if (!r.conflict) SH.snap = r.snap_version;
+    } catch (e) { console.warn('Could not save a fresh copy', e); }
+    SH.busy = false;
+    if (SH.again) { SH.again = false; shPush(); }
+  }
+
+  // ---- picking up other computers' changes ----
+  async function shPoll() {
+    if (!SH.on || SH.busy || !token || document.visibilityState === 'hidden') return;
+    let st;
+    try { st = await shSend('GET', '/office-data/state'); } catch (e) { if (e.offline) shChip('offline'); return; }
+    if (SH.offline && !SH.busy) shPush();
+    if (!st || st.version <= SH.ver || SH.busy) return;
+    SH.busy = true;
+    let r = null;
+    try { r = await shPull(); } catch (e) { console.warn('Could not fetch changes', e); }
+    SH.busy = false;
+    if (r) {
+      if (r.msgs.length) flash = { t: r.msgs.join(' '), k: 'bad' };
+      safeRender(r.who);
+      if (SH.canEdit && diff(SH.base, S).length) shPush();
+    }
+    if (SH.again) { SH.again = false; shPush(); }
+  }
+  // Show other computers' changes at once, unless something is being typed on this screen.
+  function safeRender(who) {
+    const el = document.activeElement;
+    const typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+    const edited = [...document.querySelectorAll('#app input, #app textarea, #app select')].some((x) => {
+      if (x.type === 'checkbox' || x.type === 'radio') return x.checked !== x.defaultChecked;
+      if (x.tagName === 'SELECT') { const d = [...x.options].findIndex((o) => o.defaultSelected); return x.selectedIndex !== (d < 0 ? 0 : d); }
+      return x.value !== x.defaultValue;
+    });
+    if (!typing && !edited && !ask_) { render(); shChip('saved'); return; }
+    shChip('newer', who);
+  }
+
+  // ---- the small status tag at the bottom of the screen ----
+  function shChip(state, who) {
+    let el = document.getElementById('cm-sync');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'cm-sync';
+      el.setAttribute('role', 'status');
+      el.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9997;border-radius:16px;padding:6px 12px;font:600 13px sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.15);border:1px solid #ccc;background:#fff;color:#333';
+      document.body.appendChild(el);
+    }
+    el.hidden = !SH.on;
+    const set = (bg, fg, html) => { el.style.background = bg; el.style.color = fg; el.innerHTML = html; };
+    if (state === 'saving') set('#fff', '#12766b', 'Saving…');
+    else if (state === 'offline') set('#b42318', '#fff', 'Not saved yet: no connection to the server. Trying again… Do not close this page.');
+    else if (state === 'view') set('#fff', '#555', 'Shared data · you can look, not change');
+    else if (state === 'newer') set('#fdf0db', '#7a4500', 'New changes' + (who && who.length ? ' by ' + esc(who.join(', ')) : '') + ' · <a href="#" onclick="render();cmShChip(\'saved\');return false">Show them</a>');
+    else set('#fff', '#1f7a3d', 'Shared data · all changes saved');
+  }
+  window.cmShChip = shChip;
+
+  window.addEventListener('beforeunload', (e) => {
+    if (!SH.on || !SH.canEdit || !SH.base) return;
+    if (SH.busy || SH.offline || diff(SH.base, S).length) { e.preventDefault(); e.returnValue = ''; }
+  });
+  setInterval(shPoll, 15000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') shPoll(); });
+
+  // ---- moving a company's data from this browser to the server (once, by the owner) ----
+  function localCos() {
+    if (SH.local) return SH.local;
+    let reg = null;
+    try { reg = JSON.parse(localStorage.getItem('chit-registry-v1')); } catch (e) { /* none */ }
+    const cos = reg && Array.isArray(reg.companies) ? reg.companies : [{ id: 'c1', name: '', key: 'chit-manager-v2' }];
+    SH.local = cos.map((c) => {
+      try {
+        const raw = localStorage.getItem(c.key);
+        if (!raw) return null;
+        const d = JSON.parse(raw[0] === '\u0001' ? lzUnpack(raw.slice(1)) : raw);
+        if (!d || !Array.isArray(d.groups)) return null;
+        return { key: c.key, name: d.company || c.name || '(no name)', groups: d.groups.length, persons: (d.persons || []).length, receipts: (d.receipts || []).length, last: ((d.log || [])[(d.log || []).length - 1] || {}).t || '' };
+      } catch (e) { return null; }
+    }).filter(Boolean);
+    return SH.local;
+  }
+  function moveCard() {
+    if (SH.on || !SH.st || SH.st.version > 0 || !SH.st.me.perms.all) return '';
+    const cos = localCos();
+    const onName = SH.st.company.name;
+    const intro = '<h2 style="margin-top:0">Move the office data to the server</h2><p><b>' + esc(onName) + '</b> has no shared data on the server yet. '
+      + 'Once its data is moved, every staff member works on the same data from any computer, with their own login (Masters, Staff and roles).</p>';
+    if (!cos.length) return '<div class="card" style="border-left:4px solid var(--warn)">' + intro + '<p class="muted">This browser has no company data to move. Open this page on the computer where the data was entered.</p></div>';
+    return '<div class="card" style="border-left:4px solid var(--warn)">' + intro
+      + '<p class="muted">Data kept in this browser:</p>'
+      + tbl(['Company', 'Groups', 'Members', 'Receipts', 'Last change', ''], cos.map((c) => '<tr>' + td('<b>' + esc(c.name) + '</b>') + td(c.groups, 1) + td(c.persons, 1) + td(c.receipts, 1)
+        + td(c.last ? new Date(c.last).toLocaleString('en-IN') : '') + '<td><button class="btn sm" onclick="cmMoveAsk(\'' + esc(c.key) + '\')">Move to the server</button></td></tr>'), [1, 2, 3])
+      + '<p class="muted">This browser keeps its own copy as a backup, but changes made in it afterwards are not saved. Copy a backup first (Utilities, Backup and restore) to be extra safe.</p></div>';
+  }
+  window.cmMoveAsk = (key) => {
+    const c = localCos().find((x) => x.key === key);
+    if (!c) return;
+    const same = c.name.toLowerCase().replace(/[^a-z]/g, '').slice(0, 6) === SH.st.company.name.toLowerCase().replace(/[^a-z]/g, '').slice(0, 6);
+    askConfirm((same ? '' : 'CHECK THE NAMES: ') + 'Move "' + c.name + '" (' + c.groups + ' groups, ' + c.persons + ' members, ' + c.receipts + ' receipts) from this browser to the server as the data of "' + SH.st.company.name + '"?', () => shMove(key));
+  };
+  async function shMove(key) {
+    showBusy(true, 'Moving the data to the server…');
+    let error = null, done = null;
+    try {
+      const raw = localStorage.getItem(key);
+      const text = raw[0] === '\u0001' ? lzUnpack(raw.slice(1)) : raw;
+      const d = JSON.parse(text);
+      const sha = await sha256(text);
+      const gz = await gzipBytes(text);
+      const r = await shSend('PUT', '/office-data/snapshot?kind=import&sha=' + sha, gz, 'application/octet-stream');
+      if (r.conflict) throw new Error('Another computer moved data at the same time. Reload the page.');
+      // Check: fetch it back and compare it with this browser's copy, character for character.
+      const back = await fetchSnap();
+      if (back.sha !== sha || (await sha256(back.text)) !== sha) throw new Error('The copy on the server does not match this browser\'s data. This browser still has all its data. Contact support before going on.');
+      let moved = [];
+      try { moved = JSON.parse(store.get(MOVED_KEY) || '[]'); } catch (e) { /* none */ }
+      moved = moved.filter((m) => m.key !== key).concat([{ key, co: store.get(CO_KEY), name: SH.st.company.name, at: new Date().toISOString() }]);
+      store.set(MOVED_KEY, JSON.stringify(moved));
+      done = 'Moved: ' + d.groups.length + ' groups, ' + (d.persons || []).length + ' members, ' + (d.receipts || []).length + ' receipts. The copy on the server was checked and matches this browser exactly. Staff can now sign in from any computer.';
+    } catch (e) { error = e.message; }
+    showBusy(false);
+    if (error) { flash = { t: 'The data was not moved: ' + error, k: 'bad' }; render(); return; }
+    try { await startAll(); } catch (e) { done += ' Reload the page to open it (' + e.message + ').'; }
+    go('dash');
+    flash = { t: done, k: 'ok' };
+    render();
+  }
+
+  // ---- staff logins (kept on the server) ----
+  const SF = { list: null, roles: null, give: null, loading: false };
+  async function sfLoad() {
+    if (SF.loading) return;
+    SF.loading = true;
+    try { [SF.list, SF.roles] = await Promise.all([api('GET', '/users'), api('GET', '/roles')]); } catch (e) { flash = { t: e.message, k: 'bad' }; SF.list = SF.list || []; SF.roles = SF.roles || []; }
+    SF.loading = false;
+    if (ui.page === 'staff') render();
+  }
+  function tempPw() {
+    const L = 'abcdefghjkmnpqrstuvwxyz', a = new Uint32Array(10);
+    crypto.getRandomValues(a);
+    return [...a].map((x, i) => (i < 4 ? L[x % L.length] : String(x % 10))).join('');
+  }
+  const signLink = () => location.origin + '/apps/office.html?co=' + encodeURIComponent(store.get(CO_KEY) || (SH.st && SH.st.company.code) || '');
+  function pageStaffOnline() {
+    if (!SF.list) { sfLoad(); return '<h1>Staff and roles</h1><p class="sub">Loading the logins…</p>'; }
+    const roles = SF.roles.filter((r) => r.name !== 'Collection agent');
+    const give = SF.give ? '<div class="card" style="border-left:4px solid var(--warn)"><h2 style="margin-top:0">' + esc(SF.give.title) + '</h2><div class="calc"><table><tr><td>Sign-in page</td><td><b>' + esc(signLink()) + '</b></td></tr><tr><td>Username</td><td><b>' + esc(SF.give.user) + '</b></td></tr><tr><td>Temporary password</td><td><b style="font-size:1.2rem">' + esc(SF.give.pw) + '</b></td></tr></table></div>'
+      + '<p class="muted">Shown only now. At the first sign-in they choose their own password.</p><div class="row"><button class="btn" onclick="copyText(cmSfText(),\'Copied.\')">Copy</button><button class="btn g" onclick="cmSf.give=null;render()">Done</button></div></div>' : '';
+    const st = (u) => (!u.active ? pill('Switched off', 'bad') : u.locked_until && new Date(u.locked_until) > new Date() ? pill('Locked (wrong passwords)', 'bad') : pill('Active', 'good'));
+    const rows = SF.list.map((u) => '<tr>' + td('<b>' + esc(u.name) + '</b>' + (u.id === ST.user.id ? ' <span class="muted">(you)</span>' : '')) + td(esc(u.username))
+      + '<td>' + (u.id === ST.user.id || u.role === 'Owner' ? esc(u.role) : '<select onchange="cmSfRole(\'' + u.id + '\',this.value)">' + SF.roles.map((r) => '<option value="' + r.id + '"' + (r.name === u.role ? ' selected' : '') + '>' + esc(r.name) + '</option>').join('') + '</select>') + '</td>'
+      + td(st(u)) + '<td style="min-width:240px">' + (u.id === ST.user.id ? '' : '<button class="btn g sm" onclick="cmSfReset(\'' + u.id + '\')">New password</button> '
+      + (u.locked_until && new Date(u.locked_until) > new Date() ? '<button class="btn g sm" onclick="cmSfPatch(\'' + u.id + '\',{unlock:true},\'Unlocked.\')">Unlock</button> ' : '')
+      + '<button class="btn ' + (u.active ? 'd' : 'g') + ' sm" onclick="cmSfPatch(\'' + u.id + '\',{active:' + (u.active ? 'false' : 'true') + '},\'' + (u.active ? 'Login switched off.' : 'Login switched on.') + '\')">' + (u.active ? 'Switch off' : 'Switch on') + '</button>') + '</td></tr>');
+    const perms = (r) => r.perms.all ? 'Everything' : Object.entries(r.perms).filter(([k, v]) => k !== 'scope' && v).map(([k, v]) => ({ dash: 'Dashboard', groups: 'Chit groups', members: 'Members', enroll: 'Enrollment', auctions: 'Auctions', payable: 'Bid payable', receipts: 'Receipts', accounts: 'Accounts', reports: 'Reports', staff: 'Staff', settings: 'Settings', cancelRc: 'Cancel receipts', del: 'Delete records' }[k] || k) + (v === 'view' ? ' (look only)' : '')).join(', ');
+    return '<h1>Staff and roles</h1><p class="sub">Each staff member signs in with their own username at <b>' + esc(signLink()) + '</b>. The logins are kept on the server, so they work on any computer.</p>' + give
+      + '<div class="card"><h2>New staff login</h2><div id="err" class="err" hidden></div><div class="fg">'
+      + '<label class="f">Name *<input id="sf_n"></label><label class="f">Username * <small>(no spaces)</small><input id="sf_u" autocomplete="off"></label>'
+      + '<label class="f">Role *<select id="sf_r">' + roles.map((r) => '<option value="' + r.id + '"' + (r.name === 'Manager' ? ' selected' : '') + '>' + esc(r.name) + '</option>').join('') + '</select></label>'
+      + '<label class="f">Mobile<input id="sf_m" type="tel"></label></div>'
+      + '<div class="row" style="margin-top:10px"><button class="btn" onclick="cmSfAdd()">Create login</button></div><p class="muted">A temporary password is made for them and shown once.</p></div>'
+      + '<div class="card"><h2>Logins</h2>' + (rows.length ? tbl(['Name', 'Username', 'Role', 'Status', ''], rows) : '<div class="empty">No logins yet.</div>') + '</div>'
+      + '<div class="card"><h2>What each role can do</h2>' + tbl(['Role', 'Can open'], SF.roles.filter((r) => r.name !== 'Collection agent').map((r) => '<tr>' + td('<b>' + esc(r.name) + '</b>') + td(esc(perms(r))) + '</tr>')) + '</div>';
+  }
+  window.cmSf = SF;
+  window.cmSfText = () => 'Your ' + (S.company || '') + ' office login\nOpen: ' + signLink() + '\nUsername: ' + SF.give.user + '\nTemporary password: ' + SF.give.pw + '\nYou will be asked to choose your own password.';
+  window.cmSfAdd = async () => {
+    const name = $('sf_n').value.trim(), user = $('sf_u').value.trim(), role = $('sf_r').value;
+    if (!name) return err('Enter the name.');
+    if (!user || /\s/.test(user)) return err('Enter a username without spaces.');
+    const pw = tempPw();
+    try {
+      await api('POST', '/users', { name, username: user, password: pw, role_id: role, mobile: $('sf_m').value.trim(), temporary: true });
+      SF.give = { title: 'Login for ' + name, user, pw };
+      SF.list = null;
+      render();
+    } catch (e) { err(e.message); }
+  };
+  window.cmSfPatch = async (id, body, msg) => {
+    try { await api('PATCH', '/users/' + id, body); SF.list = null; note(msg); } catch (e) { note(e.message, 'bad'); }
+  };
+  window.cmSfRole = (id, roleId) => window.cmSfPatch(id, { role_id: roleId }, 'Role changed.');
+  window.cmSfReset = (id) => {
+    const u = SF.list.find((x) => x.id === id);
+    askConfirm('Make a new temporary password for ' + u.name + '? The old password stops working and they are signed out.', async () => {
+      const pw = tempPw();
+      try { await api('PATCH', '/users/' + id, { password: pw }); SF.give = { title: 'New password for ' + u.name, user: u.username, pw }; SF.list = null; render(); } catch (e) { note(e.message, 'bad'); }
+    });
+  };
+
+  // ---- starting: shared data if the company has it, otherwise the earlier online version ----
+  async function startAll() {
+    let st = null;
+    try { st = await api('GET', '/office-data/state'); } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; }
+    SH.st = st;
+    SH.local = null;
+    if (st && st.version > 0) {
+      LIC = st.me.licence || null;
+      COID = st.company.id;
+      window.cmBrand = st.company.brand || {};
+      await shStart(st);
+      showLicence();
+    } else {
+      SH.on = false;
+      await loadAll();
+    }
+  }
+
   // ---- switch the page over to online mode ----
-  window.save = onlineSave;
+  window.save = () => (SH.on ? shSave() : onlineSave());
   window.loginPage = onlineLoginPage;
   window.doLogin = onlineLogin;
   window.logout = onlineLogout;
   const localGo = window.go;
   window.go = function (page) {
-    if (NOT_YET_PAGES[page]) return note(NOT_YET_PAGES[page] + ' is not available in the online version yet. It will be added in a later step.', 'bad');
-    if (page === 'staff') return note('Staff logins are managed on the server. Ask the owner to add or change a login.', 'bad');
+    if (SH.on) {
+      if (page === 'super') return note('The software provider\'s console is a separate page: /apps/admin.html', 'bad');
+      if (page === 'appusers') return note('Member app logins will work once the members are set up for the member app (a later step).', 'bad');
+    } else if (NOT_YET_PAGES[page]) return note(NOT_YET_PAGES[page] + ' is not available in the online version yet. It will be added in a later step.', 'bad');
+    if (page === 'staff') { SF.list = null; SF.give = null; }
     return localGo.apply(this, arguments);
   };
+  // Staff logins are kept on the server in both online versions.
+  window.pageStaff = pageStaffOnline;
+  // The owner sees the "move the data" card on the dashboard until the company's data is on the server.
+  const localDash = window.pageDash;
+  window.pageDash = function () { return moveCard() + localDash.apply(this, arguments); };
 
   S = norm({});
   S.staff = [{ id: '_', active: true, user: '', name: '' }];
   ST.user = null;
   loadBrand();
   if (token) {
-    loadAll().then(render, (e) => signedOut(e.message === 'Please sign in again.' ? '' : e.message));
+    startAll().then(render, (e) => signedOut(e.message === 'Please sign in again.' ? '' : e.message));
   } else {
     render();
   }

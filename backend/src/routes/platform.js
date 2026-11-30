@@ -280,6 +280,7 @@ const AREAS = [
   ['Collections', ['receipts', ['receipt_installments', 'receipt_id', 'receipts'], 'future_receipts', ['future_receipt_adjustments', 'future_receipt_id', 'future_receipts'], 'post_dated_cheques', 'cash_denominations', 'follow_up_calls']],
   ['Accounts', ['ledger_accounts', 'bank_accounts', 'vouchers', ['voucher_lines', 'voucher_id', 'vouchers']]],
   ['Logins and history', ['users', 'roles', 'branches', 'sign_ins', 'sessions', 'member_sessions', 'audit_log', 'lookup_values', 'counters']],
+  ['Shared office data', ['office_data', 'office_snapshots', 'office_changes']],
   ['Settings and logo', [['companies']]],
 ];
 const ROW_OVERHEAD = 8;

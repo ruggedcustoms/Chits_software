@@ -131,8 +131,9 @@ async function createUser({ request, env, ctx }) {
   if (role.name === 'Collection agent' && !personId) throw bad('A collection agent login must be linked to the agent (person_id).');
   const id = newId();
   await db.batch([
-    db.prepare('INSERT INTO users (id, company_id, role_id, person_id, name, username, password_hash, mobile, email) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, ctx.companyId, role.id, personId, name, username, await hashPassword(b.password), str(b, 'mobile'), str(b, 'email')),
+    // temporary: the new staff member must choose their own password at the first sign-in (the office screen always asks for this).
+    db.prepare('INSERT INTO users (id, company_id, role_id, person_id, name, username, password_hash, mobile, email, must_change) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, ctx.companyId, role.id, personId, name, username, await hashPassword(b.password), str(b, 'mobile'), str(b, 'email'), b.temporary ? 1 : 0),
     auditStatement(db, ctx, 'create', 'users', id, `Login ${username} (${role.name}) created for ${name}`),
   ]);
   return json({ id, username, role: role.name }, 201);
