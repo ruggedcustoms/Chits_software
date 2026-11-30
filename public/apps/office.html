@@ -5268,6 +5268,18 @@ function dataFixes(){S.fixes=S.fixes||[];const nm=x=>low(x).replace(/\s+/g,'');
   const unsure=S.future.filter(f=>!f.cancel&&!(f.adj||[]).length&&!refd(f)&&S.enrolls.some(e=>e.pid===f.pid&&e.gid===g.id)&&!onlyFt(f.pid)).map(f=>'F'+f.no+' '+pname(f.pid));
   S.fixKept=S.fixKept||{};S.fixKept['del-ft10-adv']=kept;S.fixes.push('del-ft10-adv');save();
   FIXMSG=(FIXMSG?FIXMSG+' ':'')+(done.length?'FT-10: '+done.length+' advance receipt'+(done.length>1?'s':'')+' deleted: '+done.join(', ')+'.':'FT-10: no advance receipts found to delete.')+(skip.length?' Not deleted, because also adjusted into another group or refunded: '+skip.join(', ')+'.':'')+(unsure.length?' Not deleted, because the subscriber also has tickets in other groups (tell me if these belong to FT-10 too): '+unsure.join(', ')+'.':'')}}
+ /* 30-11-2026, correction of 'del-ft10-adv': the owner wanted the advance receipts kept, only their FT-10 adjustments undone.
+    The advance receipts deleted by that fix come back with their FT-10 adjustments taken off (full balance, waiting to be adjusted);
+    any FT-10 adjustment still on an advance receipt is undone too, and the FT-10 receipts made from them stay removed. */
+ {const g=S.groups.find(x=>low(x.name).replace(/\s+/g,'')==='ft-10');
+ if(g&&!S.fixes.includes('ft10-adv-unadjust')){const back=[],undone=[],gone=[];
+  const kept=((S.fixKept||{})['del-ft10-adv']||{}).future||[];
+  kept.forEach(k=>{if(S.future.some(f=>f.id===k.id))return;const f=JSON.parse(JSON.stringify(k));f.adj=(f.adj||[]).filter(a=>a.gid!==g.id);S.future.push(f);back.push('F'+f.no+' '+pname(f.pid)+' '+inr(f.amount));log('Advance receipt F'+f.no+' of '+pname(f.pid)+' brought back, not adjusted')});
+  S.future.forEach(f=>{const ft=(f.adj||[]).filter(a=>a.gid===g.id);if(!ft.length)return;const ids=ft.map(a=>a.rid);
+   S.receipts.filter(r=>ids.includes(r.id)||(r.fut===f.id&&r.gid===g.id)).forEach(r=>gone.push(JSON.parse(JSON.stringify(r))));
+   S.receipts=S.receipts.filter(r=>!(ids.includes(r.id)||(r.fut===f.id&&r.gid===g.id)));f.adj=f.adj.filter(a=>a.gid!==g.id);undone.push('F'+f.no+' '+pname(f.pid));log('Advance receipt F'+f.no+': FT-10 adjustment undone')});
+  S.fixKept=S.fixKept||{};S.fixKept['ft10-adv-unadjust']=gone;S.fixes.push('ft10-adv-unadjust');save();
+  FIXMSG=(back.length||undone.length?'FT-10 advance receipts are back in Advance receipts, not adjusted, with their full balance: '+back.concat(undone).join(', ')+'. The FT-10 receipts that were made from them are removed.':'')}}
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */
