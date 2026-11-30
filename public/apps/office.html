@@ -1357,7 +1357,7 @@ function pagePayable(){if(ui.sub==='voucher'){const a=S.auctions.find(x=>x.id===
  <label class="f">Payment branch<select id="bp_pb">${OPT('m:branch',(g&&g.branch)||'').map(([v])=>`<option ${v===((g&&g.branch)||'')?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
  <label class="f">Branch<input value="${esc((g&&g.branch)||'')}" readonly></label>
  <label class="f">Chit group *<select onchange="F.payG=this.value;F.payT='';F.pay=null;render()">${gSelOpts(F.payG)}</select></label>
- <label class="f">Ticket no. *<select onchange="F.payT=this.value;render()" ${g&&won.length?'':'disabled'}><option value="">Select ticket</option>${won.map(x=>`<option value="${x.ticket}" ${String(x.ticket)===String(F.payT)?'selected':''}>${x.ticket}</option>`).join('')}</select></label>
+ <label class="f">Ticket no. *<select onchange="F.payT=this.value;render()" ${g&&won.length?'':'disabled'}><option value="">Select ticket</option>${won.map(x=>`<option value="${x.ticket}" ${String(x.ticket)===String(F.payT)?'selected':''}>${x.ticket} - ${esc(pnj(enrollOf(g.id,x.ticket)||{}))}</option>`).join('')}</select></label>
  ${a&&jointOf(e).length?`<label class="f w2">Paid to<select id="bp_to">${[pnj(e)].concat([e.pid].concat(jointOf(e)).map(pname)).map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`:`<label class="f w2">Paid to<input id="bp_to" value="${esc(a?pnj(e):'')}"></label>`}
  <label class="f">Series<input id="bp_ser" value="${esc(ser)}"></label><label class="f">Voucher no.<input value="${vno}" readonly></label>
  <label class="f">Transaction date *<input type="date" id="bp_d" value="${today()}"></label>
@@ -1443,7 +1443,7 @@ function pageCancel(){if(ui.sub==='voucher'){const c=S.cancels.find(x=>x.id===ui
  const v0={ctype:'pctPaid',cval:0,chg:0,oth:0},fg=e?cnFig(g,e.ticket,v0):null;
  const form=`<div class="card"><h2>Cancel a chit ticket</h2><div id="err" class="err" hidden></div><div class="fg">
   <label class="f">Chit group *<select onchange="F.cG=this.value;F.cT='';render()">${gSelOpts(F.cG)}</select></label>
-  <label class="f">Ticket no. *<select onchange="F.cT=this.value;render()" ${g?'':'disabled'}><option value="">Select ticket</option>${el.map(x=>`<option value="${x.ticket}" ${String(x.ticket)===String(F.cT)?'selected':''}>${x.ticket}</option>`).join('')}</select></label></div>
+  <label class="f">Ticket no. *<select onchange="F.cT=this.value;render()" ${g?'':'disabled'}><option value="">Select ticket</option>${el.map(x=>`<option value="${x.ticket}" ${String(x.ticket)===String(F.cT)?'selected':''}>${x.ticket} - ${esc(pnj(x))}</option>`).join('')}</select></label></div>
   ${g?'<p class="muted">Only tickets that have not won an auction are listed. A prized subscriber has to settle the remaining installments and cannot cancel.</p>':''}
   ${e?`<div class="fg" style="margin-top:8px"><label class="f">Cancellation date *<input type="date" id="cn_d" value="${today()}"></label>
   <label class="f">Reason<input id="cn_r" list="cn_rs" placeholder="Reason for cancelling"><datalist id="cn_rs">${['Financial difficulty','Shifting out of town','Not interested','Dispute','Other'].map(x=>`<option value="${x}">`).join('')}</datalist></label>
@@ -2175,7 +2175,7 @@ function pageReceipts(){
    <span>TR. No.</span><div class="duo"><input id="r_tr" placeholder="Book"><input id="r_trn" placeholder="Number"></div>
   </div><div class="kv">
    <span>Date Of Receipt</span><input type="date" id="r_date" value="${today()}">
-   <span class="rq">Group &amp; Tkt No.</span><div class="duo"><select id="r_gid" style="flex:1 1 auto;min-width:110px" onchange="F.rcpGroup=this.value;F.rcpTicket='';render()">${gopts(g?g.id:'',0,1)}</select><select id="r_ticket" style="flex:0 0 76px" onchange="F.rcpTicket=this.value;rInfo()"><option value="">Tkt</option>${tix.map(e=>`<option value="${e.ticket}" data-k="${esc(pmob(P(e.pid))+' '+pnj(e))}" ${e.ticket==sel?'selected':''}>${e.ticket}</option>`).join('')}</select></div>
+   <span class="rq">Group &amp; Tkt No.</span><div class="duo"><select id="r_gid" style="flex:1 1 auto;min-width:110px" onchange="F.rcpGroup=this.value;F.rcpTicket='';render()">${gopts(g?g.id:'',0,1)}</select><select id="r_ticket" style="flex:0 1 170px;min-width:90px" onchange="F.rcpTicket=this.value;rInfo()"><option value="">Tkt</option>${tix.map(e=>`<option value="${e.ticket}" data-k="${esc(pmob(P(e.pid))+' '+pnj(e))}" ${e.ticket==sel?'selected':''}>${e.ticket} - ${esc(pnj(e))}</option>`).join('')}</select></div>
    <span class="rq">Receipt No</span><div class="duo"><input id="r_ser" value="${esc(F.rcpSer||'')}" placeholder="Series" onchange="F.rcpSer=this.value"><input class="num" value="${rcNextNo(today())}" readonly title="The receipt number is given when you save"></div>
    <span>TR Date</span><input type="date" id="r_trd">
   </div></div>
