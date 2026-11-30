@@ -199,6 +199,9 @@ const bLabel=b=>[b.bank,b.branch,b.acctNo?'A/c '+b.acctNo:''].filter(Boolean).jo
 const defBank=()=>((S.bankAccts||[]).find(b=>b.def)||{}).id||'';
 /* bank chosen for each receipt mode (Bank accounts page, "Bank for each mode"); falls back to the default bank */
 const BMODES=['Cheque','D.D.','RTGS/NEFT','UPI','Card'];
+/* the bank set for a mode, also when the mode is spelt differently (NEFT/RTGS, Cheque/DD, Chq) */
+const mbNorm=m=>String(m||'').toLowerCase().replace(/chq/g,'cheque').split(/[^a-z0-9]+/).filter(Boolean).sort().join('/');
+const modeBankAny=m=>{const k=BMODES.find(x=>x===m)||BMODES.find(x=>mbNorm(x)===mbNorm(m))||(/cheque/.test(mbNorm(m))?'Cheque':/neft|rtgs/.test(mbNorm(m))?'RTGS/NEFT':/upi|gpay|phonepe/.test(mbNorm(m))?'UPI':/card/.test(mbNorm(m))?'Card':/dd|draft/.test(mbNorm(m))?'D.D.':'');return k?modeBank(k):defBank()};
 const modeBank=m=>{const id=(S.modeBank||{})[m];return id&&(S.bankAccts||[]).some(b=>b.id===id)?id:defBank()};
 const M=k=>(S.masters&&S.masters[k])||MDEF[k];
 const RADJ=['B.P.Adj.','Bid Adv.','Transfer','Agent Commission','Cancelled Adj.','Gen. Adjust','Daily Adj.','Future Amt Adj.','Adv.Rct.Adj','Advance receipt adjustment'];
@@ -1532,7 +1535,7 @@ function dPick(v,fin){const g=G(F.dGroup),tix=g?enrollsOf(g.id).filter(e=>e.pid!
  if(!m&&fin){const q=v.trim().toLowerCase(),c=tix.filter(e=>String(e.ticket)===q.replace(/^ticket\s*/,'')||dTxt(e).toLowerCase().includes(q));if(c.length===1)m=c[0]}
  if(m){$('d_ticket').value=m.ticket;F.dTicket=m.ticket;$('d_tk').value=dTxt(m);if(m.cagent&&!F.dAg)$('d_agent').value=m.cagent;dInfo()}
  else if(fin){const cur=tix.find(e=>e.ticket==F.dTicket);$('d_tk').value=dTxt(cur);note(v.trim()?'No single subscriber matches "'+v+'". Pick one from the list.':'Pick a subscriber from the list.','bad')}}
-function dMode(){const m=($('d_mode')||{}).value||'',c=$('d_chq'),d=$('d_debit');if(c){c.hidden=!m||m==='Cash';c.style.display=c.hidden?'none':''}if(d&&S.bankAccts.length)d.value=m==='Cash'?'':(d.value||S.bankAccts[0].id)}
+function dMode(){const m=($('d_mode')||{}).value||'',c=$('d_chq'),d=$('d_debit');if(c){c.hidden=!m||m==='Cash';c.style.display=c.hidden?'none':''}if(d&&S.bankAccts.length)d.value=m==='Cash'?'':(modeBankAny(m)||d.value||S.bankAccts[0].id)}
 function dInfo(){const g=G(F.dGroup),el=$('dinfo');if(!el)return;if(!g){el.innerHTML='<span class="muted">Select a chit group and a subscriber.</span>';const q0=$('d_quick');if(q0)q0.innerHTML='';return}dMode();const t=+($('d_ticket')||{}).value,L=t?ledger(g,t):null,q=$('d_quick');
  if(!L){el.innerHTML='<span class="muted">Choose a ticket.</span>';if(q)q.innerHTML='';return}
  const p=P(L.e.pid),s=tstat(g,t),inst=chitInst(g),adv=Math.max(0,-L.balance),arr=Math.max(0,L.balance);
@@ -1606,7 +1609,7 @@ function fCancel(id){const f=S.future.find(x=>x.id===id);askConfirm('Cancel adva
 function fPick(v,fin){const m=S.persons.find(p=>pTxt(p)===v);
  if(m){$('f_pid').value=m.id;$('f_pk').value=pTxt(m);return}
  $('f_pid').value='';if(fin){const q=v.trim().toLowerCase(),c=q?S.persons.filter(p=>pTxt(p).toLowerCase().includes(q)):[];if(c.length===1){fPick(pTxt(c[0]),1);return}$('f_pk').value='';note(q?'No single member matches "'+v+'". Pick one from the list.':'Pick a member from the list.','bad')}}
-function fMode(){const m=($('f_mode')||{}).value||'',c=$('f_chq'),d=$('f_debit');if(c){c.hidden=!m||m==='Cash';c.style.display=c.hidden?'none':''}if(d&&S.bankAccts.length)d.value=m==='Cash'?'':(d.value||S.bankAccts[0].id)}
+function fMode(){const m=($('f_mode')||{}).value||'',c=$('f_chq'),d=$('f_debit');if(c){c.hidden=!m||m==='Cash';c.style.display=c.hidden?'none':''}if(d&&S.bankAccts.length)d.value=m==='Cash'?'':(modeBankAny(m)||d.value||S.bankAccts[0].id)}
 function fSave(print){const pid=$('f_pid').value,amt=num($('f_amt').value),date=$('f_date').value,mode=$('f_mode').value,cq=/cheque|dd/i.test(mode);
  if(!pid)return err('Pick the subscriber from the list.');if(!date)return err('Enter the receipt date.');if(!(amt>0))return err('Enter the receipt amount.');if(cq&&!$('f_cno').value.trim())return err('Enter the cheque / DD number.');
  const ed=F.fEdit&&S.future.find(x=>x.id===F.fEdit);if(ed){{const lm=lockMsg(ed.date)||lockMsg(date);if(lm)return err(lm)}
@@ -1657,7 +1660,7 @@ function pageAdvance(){
  ${list.length?tbl(['No.','Date','Group','Ticket','Subscriber','Mode','Amount','Advance still held','Status',''],list.map(r=>{const h=held[r.gid+'|'+r.ticket];
   return`<tr>${td(r.no)}${td(dmy(r.date))}${td(esc((G(r.gid)||{}).name))}${td(r.ticket)}${td(esc(pnt(r)))}${td(esc(r.mode))}${td(inr(r.amount),1)}${td(r.cancel?'-':inr(h?h.held:0)+'<div class="muted">on this ticket</div>',1)}${td(r.cancel?pill('Cancelled','bad'):h&&h.held>0.005?pill('Held','nps'):pill('Used','good'))}
   <td style="min-width:130px">${r.cancel?'':`<button class="btn g sm" onclick="F.rBack='advance';goReceipt('print','${r.id}')">Print</button> <button class="btn d sm" onclick="cancelReceipt('${r.id}')">Cancel</button>`} <button class="btn d sm" onclick="delReceipt('${r.id}')">Delete</button></td></tr>`}),[6,7]):'<div class="empty">No future receipts yet.</div>'}</div>`}
-function avMode(){const m=($('av_mode')||{}).value||'',c=$('av_chq'),d=$('av_debit');if(c){c.hidden=!m||m==='Cash';c.style.display=c.hidden?'none':''}if(d&&S.bankAccts.length)d.value=m==='Cash'?'':(d.value||S.bankAccts[0].id)}
+function avMode(){const m=($('av_mode')||{}).value||'',c=$('av_chq'),d=$('av_debit');if(c){c.hidden=!m||m==='Cash';c.style.display=c.hidden?'none':''}if(d&&S.bankAccts.length)d.value=m==='Cash'?'':(modeBankAny(m)||d.value||S.bankAccts[0].id)}
 function avPick(v,fin){const g=G(F.avGroup),tix=g?enrollsOf(g.id).filter(e=>e.pid!=='CO'):[];let m=tix.find(e=>dTxt(e)===v);
  if(!m&&fin){const q=v.trim().toLowerCase(),c=tix.filter(e=>String(e.ticket)===q.replace(/^ticket\s*/,'')||dTxt(e).toLowerCase().includes(q));if(c.length===1)m=c[0]}
  if(m){$('av_ticket').value=m.ticket;F.avTicket=m.ticket;$('av_tk').value=dTxt(m);if(m.cagent)$('av_agent').value=m.cagent;avInfo()}
