@@ -1348,6 +1348,10 @@ const bvPayOf=a=>a&&a.ticket&&!coWon(a)?S.bidAdv.filter(x=>x.gid===a.gid&&x.tick
 const payOf=a=>S.payouts.filter(x=>x.aid===a.id).concat(bpRcOf(a),bvPayOf(a));
 const sumP=(a,f)=>payOf(a).reduce((s,x)=>s+((f==='amount'&&x.dis)?0:num(x[f])),0);
 function paddr(p){return p?[p.res_door,p.res_street,p.res_addr,p.res_city,p.res_district,p.res_state,p.res_pin].filter(Boolean).join(', '):''}
+/* surety documents the winner sent from the member app (online, shared office data): shown before paying the prize */
+function sdLine(e){if(!e||!e.id||!window.cmDocsFor)return'';const L=cmDocsFor(e.id);if(L==null)return'';
+ const n=s=>L.filter(d=>d.status===s).length,acc=n('Accepted'),pen=n('Pending'),rej=n('Rejected');
+ return`<div class="flash ${acc&&!pen?'':'bad'}" style="margin:0 0 10px">Surety documents from the member app: ${L.length?`${acc} accepted, ${pen} waiting to be checked, ${rej} rejected. <a href="#" onclick="F.sdSt='';go('surety');return false">Open them</a>`:'none received yet.'}</div>`}
 function pagePayable(){if(ui.sub==='voucher'){const a=S.auctions.find(x=>x.id===ui.id);if(a)return voucherPage(a)}
  if(ui.sub==='list')return payList();
  if(ui.sub==='tax')return taxShortPage();
@@ -1360,7 +1364,7 @@ function pagePayable(){if(ui.sub==='voucher'){const a=S.auctions.find(x=>x.id===
  const mo=a?new Date(a.dueDate||a.date).toLocaleDateString('en-IN',{month:'short',year:'numeric'}):'';
  const R=(l,v,b)=>`<div class="pr${b?' b':''}"><span>${l}</span><span>${v}</span></div>`;
  const vno=(S.seq.b||0)+1,ser=S.bpSeries||'BPY',held=a?bvHeld(g.id,a.ticket):0,advDef=Math.min(held,Math.max(0,bal));
- const form=`<div class="card"><h2>Bid payment entry</h2><div id="err" class="err" hidden></div>
+ const form=`<div class="card"><h2>Bid payment entry</h2>${a?sdLine(e):''}<div id="err" class="err" hidden></div>
  <div class="fg">
  <label class="f">Payment branch<select id="bp_pb">${OPT('m:branch',(g&&g.branch)||'').map(([v])=>`<option ${v===((g&&g.branch)||'')?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
  <label class="f">Branch<input value="${esc((g&&g.branch)||'')}" readonly></label>
@@ -4821,6 +4825,7 @@ function osAlerts(d,gf){gf=gf||(()=>true);const out=[],ad=(n)=>iso(new Date(new 
  const pd=pdDue();if(pd.length)out.push({t:'warn',x:pd.length+' post dated cheque'+(pd.length>1?'s':'')+' due to pass',go:"go('pdc')"});
  const br=osBroken();if(br.length)out.push({t:'bad',x:br.length+' broken payment promise'+(br.length>1?'s':''),go:"go('diary')"});
  const cl=callList().filter(x=>gf(x.g));if(cl.length)out.push({t:'warn',x:cl.length+' subscriber'+(cl.length>1?'s':'')+' need a call',go:"go('diary')"});
+ {const dp=window.cmDocsPending?cmDocsPending().filter(d=>{const g=S.groups.find(x=>x.name===d.group_name);return!g||gf(g)}):[];if(dp.length)out.push({t:'warn',x:dp.length+' surety document'+(dp.length>1?'s':'')+' from the member app waiting to be checked',go:"go('surety')"})}
  {const ap=aprPending();if(ap.length)out.push({t:'bad',x:ap.length+' entr'+(ap.length>1?'ies':'y')+' waiting for the owner\'s approval',go:"go('approvals')"})}
  {const eq=(S.enq||[]).filter(x=>!['Joined','Not interested'].includes(x.status)&&x.next&&x.next<=d);if(eq.length)out.push({t:'warn',x:eq.length+' new group enquir'+(eq.length>1?'ies':'y')+' to follow up',go:"go('enq')"})}
  fdrList().filter(f=>gf(f.g)).forEach(f=>out.push({t:f.d<=0?'bad':'warn',x:f.g.name+(f.d>0?' ends in '+f.d+' days':' ended '+(-f.d)+' days ago')+' (FDR/security due)',go:"go('groups','detail','"+f.g.id+"')"}));

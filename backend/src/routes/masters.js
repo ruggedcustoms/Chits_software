@@ -391,8 +391,8 @@ async function listDocs({ env, ctx, query }) {
   const st = query.get('status');
   const { results } = await env.DB.prepare(
     `SELECT d.id, d.doc_type, d.other_name, d.file_name, d.mime, d.size, d.status, d.reason, d.submitted_at, d.reviewed_at, d.person_id,
-            p.name AS person_name, p.member_no, e.id AS enrollment_id, e.ticket_no, g.name AS group_name, u.name AS reviewed_by
-       FROM member_docs d JOIN persons p ON p.id = d.person_id JOIN enrollments e ON e.id = d.enrollment_id JOIN chit_groups g ON g.id = e.group_id
+            p.name AS person_name, p.member_no, d.enrollment_id, COALESCE(e.ticket_no, d.ticket_no) AS ticket_no, COALESCE(g.name, d.group_name) AS group_name, u.name AS reviewed_by
+       FROM member_docs d JOIN persons p ON p.id = d.person_id LEFT JOIN enrollments e ON e.id = d.enrollment_id LEFT JOIN chit_groups g ON g.id = e.group_id
        LEFT JOIN users u ON u.id = d.reviewed_by
       WHERE d.company_id = ? ${st ? 'AND d.status = ?' : ''} ORDER BY d.submitted_at DESC LIMIT 500`
   ).bind(...(st ? [ctx.companyId, st] : [ctx.companyId])).all();
@@ -410,7 +410,8 @@ async function reviewDoc({ request, env, ctx, params }) {
   requirePerm(ctx, 'members', 'edit');
   const db = env.DB;
   const d = await db.prepare(
-    `SELECT d.id, d.doc_type, d.other_name, d.status, e.ticket_no, g.name AS group_name FROM member_docs d JOIN enrollments e ON e.id = d.enrollment_id JOIN chit_groups g ON g.id = e.group_id
+    `SELECT d.id, d.doc_type, d.other_name, d.status, COALESCE(e.ticket_no, d.ticket_no) AS ticket_no, COALESCE(g.name, d.group_name) AS group_name
+       FROM member_docs d LEFT JOIN enrollments e ON e.id = d.enrollment_id LEFT JOIN chit_groups g ON g.id = e.group_id
       WHERE d.company_id = ? AND d.id = ?`
   ).bind(ctx.companyId, params.id).first();
   if (!d) throw notFound('Document');

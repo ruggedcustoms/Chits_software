@@ -214,6 +214,14 @@ async function home({ env, ctx }) {
     if (!d) d = { as_of: today, company: { name: co.name, phone: co.phone || '' }, member: { name: p.name || '', mno: '' }, chits: [], receipts: [] };
     d.company = { ...d.company, brand: brandOf(co.brand_json) };
     d.member = { ...d.member, photo: photo.results[0]?.photo || null };
+    // surety documents on tickets the member won
+    const { results: docs } = await db.prepare('SELECT id, enrollment_id, doc_type, other_name, file_name, mime, size, status, reason, submitted_at FROM member_docs WHERE company_id = ? AND person_id = ? ORDER BY submitted_at DESC')
+      .bind(ctx.companyId, pid).all();
+    for (const c of d.chits || []) {
+      c.docs = c.prize && !c.prize.company ? docs.filter((x) => x.enrollment_id === c.id).map((x) => ({
+        id: x.id, type: x.doc_type, other: x.other_name || '', file: x.file_name || '', mime: x.mime, size: x.size, status: x.status, reason: x.reason || '', at: x.submitted_at,
+      })) : null;
+    }
     return json(d);
   }
   const [company, person, addresses, enrolls, branches, photo, docRows] = await db.batch([
@@ -326,11 +334,24 @@ async function sendDoc({ request, env, ctx }) {
   const db = env.DB;
   const pid = ctx.member.id;
   const b = await readBody(request);
-  const e = await db.prepare("SELECT e.id, e.ticket_no, g.name AS group_name FROM enrollments e JOIN chit_groups g ON g.id = e.group_id WHERE e.company_id = ? AND e.id = ? AND e.person_id = ? AND e.status = 'Active'")
-    .bind(ctx.companyId, str(b, 'enrollment_id') || '', pid).first();
-  if (!e) throw notFound('Ticket');
-  const won = await db.prepare("SELECT company_won FROM auctions WHERE winner_enrollment_id = ? AND status = 'Active'").bind(e.id).first();
-  if (!won || won.company_won) throw bad('Surety documents are sent after you win the chit.');
+  const eid = str(b, 'enrollment_id') || '';
+  let e;
+  const view = await db.prepare('SELECT v.data FROM office_data d JOIN member_views v ON v.company_id = d.company_id AND v.person_id = ? WHERE d.company_id = ?').bind(pid, ctx.companyId).first();
+  if (view) {
+    // shared office data: the ticket must be one of this member's, won by them (not by the company)
+    let page = {};
+    try { page = JSON.parse(view.data); } catch { page = {}; }
+    const c = (page.chits || []).find((x) => x.id === eid);
+    if (!c) throw notFound('Ticket');
+    if (!c.prize || c.prize.company) throw bad('Surety documents are sent after you win the chit.');
+    e = { id: c.id, ticket_no: c.ticket, group_name: c.group };
+  } else {
+    e = await db.prepare("SELECT e.id, e.ticket_no, g.name AS group_name FROM enrollments e JOIN chit_groups g ON g.id = e.group_id WHERE e.company_id = ? AND e.id = ? AND e.person_id = ? AND e.status = 'Active'")
+      .bind(ctx.companyId, eid, pid).first();
+    if (!e) throw notFound('Ticket');
+    const won = await db.prepare("SELECT company_won FROM auctions WHERE winner_enrollment_id = ? AND status = 'Active'").bind(e.id).first();
+    if (!won || won.company_won) throw bad('Surety documents are sent after you win the chit.');
+  }
   const type = str(b, 'type');
   if (!DOC_TYPES.includes(type)) throw bad('Choose what the document is.');
   const other = type === 'Other' ? str(b, 'other', { max: 80, label: 'what the document is' }) : null;
@@ -341,8 +362,8 @@ async function sendDoc({ request, env, ctx }) {
   const id = newId();
   const fileName = (String(b.file_name || '').trim()).slice(0, 120) || null;
   await db.batch([
-    db.prepare('INSERT INTO member_docs (id, company_id, person_id, enrollment_id, doc_type, other_name, file_name, mime, data, size) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, ctx.companyId, pid, e.id, type, other, fileName, f.mime, f.data, f.size),
+    db.prepare('INSERT INTO member_docs (id, company_id, person_id, enrollment_id, group_name, ticket_no, doc_type, other_name, file_name, mime, data, size) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, ctx.companyId, pid, e.id, e.group_name, e.ticket_no, type, other, fileName, f.mime, f.data, f.size),
     auditStatement(db, ctx, 'create', 'member_docs', id, `Surety document (${type === 'Other' ? other : type}) sent from the member app for ${e.group_name} ticket ${e.ticket_no}`),
   ]);
   return json({ id }, 201);

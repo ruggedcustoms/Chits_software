@@ -810,6 +810,7 @@
     if (FIXMSG) { flash = { t: FIXMSG, k: '' }; FIXMSG = ''; }
     shChip(SH.canEdit ? '' : 'view');
     if (st.me.perms.all || st.me.perms.members) { try { await shApLoad(); } catch (e) { console.warn('Member app logins not loaded', e); } }
+    await sdLoad();
     mvSoon(8000);
   }
 
@@ -1111,6 +1112,14 @@
     if (MPH.cache.has(pid)) return MPH.cache.get(pid);
     try { const r = await api('GET', mphUrl(pid)); MPH.cache.set(pid, r.photo || ''); return r.photo || ''; } catch (e) { return ''; }
   };
+  // Surety documents members sent: the Dashboard counts those waiting, and Bid payable shows them for the winner.
+  let SDOCS = null;
+  async function sdLoad() {
+    if (!SH.on || !SH.st || !(SH.st.me.perms.all || SH.st.me.perms.members || SH.st.me.perms.payable)) return;
+    try { SDOCS = await api('GET', '/member-docs'); } catch (e) { SDOCS = null; }
+  }
+  window.cmDocsPending = () => (SH.on && SDOCS ? SDOCS.filter((d) => d.status === 'Pending') : []);
+  window.cmDocsFor = (eid) => (SH.on && SDOCS ? SDOCS.filter((d) => d.enrollment_id === eid) : null);
   // Member app logins as the office's Customer app logins page shows them.
   async function shApLoad() {
     const out = {};
@@ -1346,6 +1355,8 @@
       if (page === 'super') return note('The software provider\'s console is a separate page: /apps/admin.html', 'bad');
     } else if (NOT_YET_PAGES[page]) return note(NOT_YET_PAGES[page] + ' is not available in the online version yet. It will be added in a later step.', 'bad');
     if (page === 'staff') { SF.list = null; SF.give = null; }
+    // fresh surety documents for the Dashboard and Bid payable
+    if (SH.on && (page === 'payable' || page === 'dash' || page === 'surety')) sdLoad().then(() => { if (ui.page === page && page !== 'surety') render(); });
     return localGo.apply(this, arguments);
   };
   // Staff logins are kept on the server in both online versions.
