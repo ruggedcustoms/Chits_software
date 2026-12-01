@@ -26,6 +26,7 @@ input:focus{outline:2px solid var(--brand);outline-offset:1px;border-color:trans
 .go:disabled{opacity:.6;cursor:progress}
 .err{background:#fdecea;color:var(--bad);border-radius:8px;padding:8px 12px;margin-top:10px;font-weight:600;font-size:.9rem}
 .mute{color:var(--mute);font-size:.85rem;margin:14px 0 0}
+.rem{display:flex;gap:8px;align-items:center;font-weight:400;font-size:.9rem;margin:12px 0 0;cursor:pointer}.rem input{width:auto;margin:0}
 .by{color:var(--mute);font-size:.75rem;margin:12px 0 0;text-align:center}
 [hidden]{display:none!important}
 </style>
@@ -39,7 +40,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 const q=(()=>{try{return(new URLSearchParams(location.search).get('co')||'').trim()}catch(e){return''}})();
 const CO=q||ls.get('cm-login-co');
-const V={brand:null,step:CO?'login':'code',err:'',busy:false,kind:'',token:'',cur:'',user:''};
+const V={remember:ls.get('cm-login-remember')!=='0',pw:'',brand:null,step:CO?'login':'code',err:'',busy:false,kind:'',token:'',cur:'',user:''};
 
 async function post(path,body,token){
  const r=await fetch('/api'+path,{method:'POST',headers:Object.assign({'content-type':'application/json'},token?{authorization:'Bearer '+token}:{}),body:JSON.stringify(body)});
@@ -49,7 +50,7 @@ async function post(path,body,token){
 
 function head(){const b=V.brand;
  return b?(b.logo?`<div class="logo"><img src="${esc(b.logo)}" alt=""></div>`:'')+`<div class="co">${esc(b.name)}</div>`:'<div class="word">CHIT MASTER PRO</div>'}
-const pwBox=(id,ac,kd)=>`<div class="pw"><input id="${id}" type="password" autocomplete="${ac}" ${kd?`onkeydown="${kd}"`:''}><button type="button" onclick="const e=$('${id}');e.type=e.type==='password'?'text':'password';this.textContent=e.type==='password'?'Show':'Hide'">Show</button></div>`;
+const pwBox=(id,ac,kd)=>`<div class="pw"><input id="${id}" name="${id==='p'?'password':id}" type="password" autocomplete="${ac}" ${kd?`onkeydown="${kd}"`:''}><button type="button" onclick="const e=$('${id}');e.type=e.type==='password'?'text':'password';this.textContent=e.type==='password'?'Show':'Hide'">Show</button></div>`;
 const errBox=()=>V.err?`<div class="err" role="alert">${esc(V.err)}</div>`:'';
 
 function draw(){let h=head();
@@ -57,15 +58,19 @@ function draw(){let h=head();
   <label for="c">Company code</label><input id="c" autocomplete="organization" onkeydown="if(event.key==='Enter')setCo()">
   <button class="go" onclick="setCo()">Next</button>`;
  else if(V.step==='login')h+=`<h1>Sign in</h1><p class="sub">Staff: your username. Members: your member number.</p>${errBox()}
-  <label for="u">Username or member number</label><input id="u" autocomplete="username" value="${esc(V.user||ls.get('cm-login-user'))}" onkeydown="if(event.key==='Enter')$('p').focus()">
-  <label for="p">Password</label>${pwBox('p','current-password',"if(event.key==='Enter')signIn()")}
-  <button class="go" id="go" onclick="signIn()" ${V.busy?'disabled':''}>${V.busy?'Signing in…':'Sign in'}</button>
+  <form id="lf" method="post" action="#" onsubmit="event.preventDefault();signIn()">
+  <label for="u">Username or member number</label><input id="u" name="username" autocomplete="username" value="${esc(V.user||(V.remember?ls.get('cm-login-user'):''))}">
+  <label for="p">Password</label>${pwBox('p','current-password','')}
+  <label class="rem"><input type="checkbox" id="rem" ${V.remember?'checked':''} onchange="V.remember=this.checked"> Remember my username and password on this device</label>
+  <button class="go" id="go" type="submit" ${V.busy?'disabled':''}>${V.busy?'Signing in…':'Sign in'}</button></form>
+  <p class="mute">Use "Remember" only on your own phone or office computer, not a shared one.</p>
   <p class="mute">Forgot your password? Staff: ask the owner. Members: ask the office.</p>`;
  else h+=`<h1>Choose your own password</h1><p class="sub">You signed in with a temporary password. Choose your own to go on.</p>${errBox()}
+  <form id="pf" method="post" action="#" onsubmit="event.preventDefault();setPw()"><input type="text" name="username" autocomplete="username" value="${esc(V.user)}" hidden>
   <label for="n1">New password</label>${pwBox('n1','new-password','')}
-  <label for="n2">New password again</label>${pwBox('n2','new-password',"if(event.key==='Enter')setPw()")}
+  <label for="n2">New password again</label>${pwBox('n2','new-password','')}
   <p class="mute">${V.kind==='staff'?'Staff: 6 digits. The owner: at least 10 characters, with letters and numbers.':'6 digits. Not your member number.'}</p>
-  <button class="go" id="go" onclick="setPw()" ${V.busy?'disabled':''}>${V.busy?'Saving…':'Save and continue'}</button>`;
+  <button class="go" id="go" type="submit" ${V.busy?'disabled':''}>${V.busy?'Saving…':'Save and continue'}</button></form>`;
  h+='<p class="by">Software by Rugged Customs</p>';
  $('app').innerHTML=h;
  const f=V.step==='code'?$('c'):V.step==='login'?($('u').value?$('p'):$('u')):$('n1');if(f)f.focus()}
@@ -76,11 +81,11 @@ async function setCo(){const c=$('c').value.trim();if(!c){V.err='Enter the compa
  if(!(await brand(c))){V.err='Company code not found. Check the sign-in link on your company\'s website.';return draw()}
  ls.set('cm-login-co',c);history.replaceState(null,'','?co='+encodeURIComponent(c));V.co=c;V.err='';V.step='login';draw()}
 
-async function signIn(){const u=$('u').value.trim(),p=$('p').value;V.user=u;
+async function signIn(){const u=$('u').value.trim(),p=$('p').value;V.user=u;V.pw=p;V.remember=$('rem').checked;ls.set('cm-login-remember',V.remember?'1':'0');
  if(!u||!p){V.err='Enter your username and password.';return draw()}
  V.busy=true;V.err='';draw();
  try{const r=await post('/login',{company_code:V.co||CO,username:u,password:p});
-  V.kind=r.kind;V.token=r.token;ls.set('cm-login-user',u);
+  V.kind=r.kind;V.token=r.token;ls.set('cm-login-user',V.remember?u:'');
   if(r.must_change){V.cur=p;V.step='pw';V.busy=false;return draw()}
   enter()}
  catch(e){V.busy=false;V.err=e.message;draw();$('p').value=''}}
@@ -88,11 +93,13 @@ async function signIn(){const u=$('u').value.trim(),p=$('p').value;V.user=u;
 async function setPw(){const a=$('n1').value,b=$('n2').value;
  if(a!==b){V.err='The two passwords do not match.';return draw()}
  V.busy=true;V.err='';draw();
- try{await post(V.kind==='staff'?'/auth/password':'/member/password',{current_password:V.cur,new_password:a},V.token);enter()}
+ try{await post(V.kind==='staff'?'/auth/password':'/member/password',{current_password:V.cur,new_password:a},V.token);V.pw=a;enter()}
  catch(e){V.busy=false;V.err=e.message;draw()}}
 
 // Hand the session to the office software or the member app, the way their own sign-in pages keep it.
-function enter(){const co=V.co||CO;
+// With "Remember" ticked, the browser is asked to save the username and password (Chrome, Edge and Android offer "Save password").
+async function enter(){const co=V.co||CO;
+ if(V.remember&&window.PasswordCredential&&navigator.credentials){try{await Promise.race([navigator.credentials.store(new PasswordCredential({id:V.user,password:V.pw,name:V.user})),new Promise(r=>setTimeout(r,8000))])}catch(e){}}
  if(V.kind==='staff'){ls.set('cm-token',V.token);ls.set('cm-company',co);ls.set('cm-token-co',co);ls.set('cm-mode','online');location.replace('/apps/office.html?co='+encodeURIComponent(co))}
  else{ls.set('cm-member-token',V.token);ls.set('cm-member-co',co);ls.set('cm-member-token-co',co);location.replace('/apps/member.html?co='+encodeURIComponent(co))}}
 
