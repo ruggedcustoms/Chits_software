@@ -42,12 +42,13 @@ async function prefixOf(db, companyId) {
 async function listLogins({ env, ctx }) {
   requirePerm(ctx, 'members');
   const { results } = await env.DB.prepare(
-    `SELECT l.person_id, p.member_no, l.must_change, l.active, l.issued_at, u.name AS issued_by, l.last_sign_in, l.locked_until
+    `SELECT l.person_id, p.member_no, l.must_change, l.active, l.issued_at, u.name AS issued_by, l.last_sign_in, l.locked_until,
+            EXISTS (SELECT 1 FROM person_photos ph WHERE ph.person_id = l.person_id) AS has_photo
        FROM member_logins l JOIN persons p ON p.id = l.person_id LEFT JOIN users u ON u.id = l.issued_by
       WHERE l.company_id = ?`
   ).bind(ctx.companyId).all();
   const now = nowIso();
-  return json(results.map((r) => ({ ...r, locked: !!(r.locked_until && r.locked_until > now), locked_until: undefined })));
+  return json(results.map((r) => ({ ...r, has_photo: !!r.has_photo, locked: !!(r.locked_until && r.locked_until > now), locked_until: undefined })));
 }
 
 // Gives a member a new temporary password (a new login, or a reset). The password is returned only here.
@@ -86,9 +87,12 @@ const BULK = 25;
 async function issueBulk({ env, ctx }) {
   requirePerm(ctx, 'members', 'edit');
   const db = env.DB;
+  // Enrolled members, or (shared office data) members whose page the office has sent.
   const { results } = await db.prepare(
-    `SELECT DISTINCT p.id, p.name, p.member_no FROM persons p JOIN enrollments e ON e.person_id = p.id AND e.status = 'Active'
-      WHERE p.company_id = ? AND NOT EXISTS (SELECT 1 FROM member_logins l WHERE l.person_id = p.id) ORDER BY p.member_no`
+    `SELECT DISTINCT p.id, p.name, p.member_no FROM persons p
+      WHERE p.company_id = ? AND p.member_no > 0
+        AND (EXISTS (SELECT 1 FROM enrollments e WHERE e.person_id = p.id AND e.status = 'Active') OR EXISTS (SELECT 1 FROM member_views v WHERE v.person_id = p.id))
+        AND NOT EXISTS (SELECT 1 FROM member_logins l WHERE l.person_id = p.id) ORDER BY p.member_no`
   ).bind(ctx.companyId).all();
   const prefix = await prefixOf(db, ctx.companyId);
   const stmts = [];
@@ -195,6 +199,23 @@ async function home({ env, ctx }) {
   const db = env.DB;
   const today = todayIst();
   const pid = ctx.member.id;
+  // A company with shared office data: the page the office software made for this member.
+  const shared = await db.prepare('SELECT d.version, v.data FROM office_data d LEFT JOIN member_views v ON v.company_id = d.company_id AND v.person_id = ? WHERE d.company_id = ?')
+    .bind(pid, ctx.companyId).first();
+  if (shared) {
+    const [company, person, photo] = await db.batch([
+      db.prepare('SELECT name, phone, brand_json FROM companies WHERE id = ?').bind(ctx.companyId),
+      db.prepare('SELECT name, member_no FROM persons WHERE id = ?').bind(pid),
+      db.prepare('SELECT photo FROM person_photos WHERE person_id = ?').bind(pid),
+    ]);
+    const co = company.results[0], p = person.results[0] || {};
+    let d = null;
+    try { d = shared.data ? JSON.parse(shared.data) : null; } catch { d = null; }
+    if (!d) d = { as_of: today, company: { name: co.name, phone: co.phone || '' }, member: { name: p.name || '', mno: '' }, chits: [], receipts: [] };
+    d.company = { ...d.company, brand: brandOf(co.brand_json) };
+    d.member = { ...d.member, photo: photo.results[0]?.photo || null };
+    return json(d);
+  }
   const [company, person, addresses, enrolls, branches, photo, docRows] = await db.batch([
     db.prepare('SELECT name, phone, member_prefix, settings_json, brand_json FROM companies WHERE id = ?').bind(ctx.companyId),
     db.prepare('SELECT id, name, member_no, entry_date FROM persons WHERE company_id = ? AND id = ?').bind(ctx.companyId, pid),
@@ -327,7 +348,51 @@ async function sendDoc({ request, env, ctx }) {
   return json({ id }, 201);
 }
 
+// ---- shared office data: the members' pages, sent by the office software ----
+const canEditAny = (ctx) => !!ctx.perms.all || Object.values(ctx.perms).includes('edit');
+const shadowId = (companyId, pid) => companyId + ':' + pid;
+
+// Fingerprints of the pages already here, so the office sends only pages that changed.
+async function viewHashes({ env, ctx }) {
+  if (!canEditAny(ctx)) throw forbidden();
+  const { results } = await env.DB.prepare('SELECT person_id, h FROM member_views WHERE company_id = ?').bind(ctx.companyId).all();
+  const pre = ctx.companyId + ':';
+  return json(results.map((r) => ({ pid: r.person_id.startsWith(pre) ? r.person_id.slice(pre.length) : r.person_id, h: r.h })));
+}
+
+// Up to 60 members' pages at a time: { prefix, views: [{ pid, mno, name, h, data }] } (data is the page as JSON text).
+async function saveViews({ request, env, ctx }) {
+  if (!canEditAny(ctx)) throw forbidden('Your role can only look at the data.');
+  const db = env.DB;
+  const c = ctx.companyId;
+  if (!(await db.prepare('SELECT 1 FROM office_data WHERE company_id = ?').bind(c).first())) throw conflict('This company has no shared office data.');
+  const b = await readBody(request);
+  const views = Array.isArray(b.views) ? b.views : [];
+  if (!views.length || views.length > 60) throw bad('Send 1 to 60 member pages.');
+  const stmts = [];
+  if (typeof b.prefix === 'string' && b.prefix.length <= 10) {
+    stmts.push(db.prepare("UPDATE companies SET settings_json = json_set(COALESCE(settings_json, '{}'), '$.mPrefix', ?) WHERE id = ? AND COALESCE(json_extract(settings_json, '$.mPrefix'), '') != ?").bind(b.prefix, c, b.prefix));
+  }
+  const now = nowIso();
+  for (const v of views) {
+    const mno = Number(v.mno);
+    if (typeof v.pid !== 'string' || !v.pid || v.pid.length > 64 || !Number.isSafeInteger(mno) || mno < 1 || typeof v.data !== 'string' || v.data.length > 300000) throw bad('A member page is not in the right form.');
+    const id = shadowId(c, v.pid);
+    const name = String(v.name || '').slice(0, 200) || 'Member';
+    // a member number now used by this member is freed from anyone who had it before
+    stmts.push(db.prepare('UPDATE persons SET member_no = -rowid WHERE company_id = ? AND member_no = ? AND id != ?').bind(c, mno, id));
+    stmts.push(db.prepare(`INSERT INTO persons (id, company_id, member_no, name, roles_json) VALUES (?, ?, ?, ?, '["Member"]')
+      ON CONFLICT (id) DO UPDATE SET member_no = excluded.member_no, name = excluded.name`).bind(id, c, mno, name));
+    stmts.push(db.prepare(`INSERT INTO member_views (company_id, person_id, h, data, updated_at) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT (company_id, person_id) DO UPDATE SET h = excluded.h, data = excluded.data, updated_at = excluded.updated_at`).bind(c, id, String(v.h || '').slice(0, 32), v.data, now));
+  }
+  await db.batch(stmts);
+  return json({ ok: true, saved: views.length });
+}
+
 export const memberRoutes = [
+  ['GET', '/api/member-views/hashes', viewHashes],
+  ['POST', '/api/member-views', saveViews],
   ['GET', '/api/member-logins', listLogins],
   ['POST', '/api/member-logins', issueLogin],
   ['POST', '/api/member-logins/bulk', issueBulk],

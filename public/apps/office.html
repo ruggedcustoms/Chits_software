@@ -359,8 +359,9 @@ function sdPrint(){const o=F.sdOpen;if(!o||!o.url)return;
 async function sdReview(id,status){const reason=(($('sd_rs')||{}).value||'').trim();if(status==='Rejected'&&!reason){const e=$('err');if(e){e.textContent='Write why it is rejected, so the subscriber can send the right one.';e.hidden=false}return}
  try{await cmApi('PATCH','/member-docs/'+id,{status,reason});if(F.sdOpen&&F.sdOpen.url)URL.revokeObjectURL(F.sdOpen.url);F.sdOpen=null;F.sdKey=null;note('Document '+status.toLowerCase()+'. The subscriber sees this in the app.')}catch(e){note(e.message,'bad')}}
 /* member photos: in online mode they are kept apart on the server and loaded one at a time when shown (online.js) */
-const phOf=p=>!p?'':p.photo||(p.photoOn&&window.cmPhotoNow?cmPhotoNow(p.id)||'':'');
-const phGet=async p=>!p?'':p.photo||(p.photoOn&&window.cmPhotoGet?(await cmPhotoGet(p.id))||'':'');
+/* the office's own photo first; otherwise (shared office data) the selfie the member took in the member app */
+const phOf=p=>!p?'':p.photo||(p.photoOn&&window.cmPhotoNow?cmPhotoNow(p.id)||'':'')||(window.cmMemberPhoto?cmMemberPhoto(p.id)||'':'');
+const phGet=async p=>!p?'':p.photo||(p.photoOn&&window.cmPhotoGet?(await cmPhotoGet(p.id))||'':'')||(window.cmMemberPhotoGet?(await cmMemberPhotoGet(p.id))||'':'');
 function phArrived(pid,ph){if(ui.sub==='form'){if(ui.page==='members'&&ui.id===pid&&!imgs.photo){imgs.photo=ph;const e=$('p_photo');if(e){e.src=ph;e.hidden=false}}return}render()}
 /* ---------- form engine ---------- */
 const T=(k,l,type,o)=>Object.assign({k,l,type:type||'text'},o||{});

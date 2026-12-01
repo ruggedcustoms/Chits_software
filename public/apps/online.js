@@ -417,14 +417,17 @@
     showBusy(true);
     let out, error = null;
     try { out = await fn(); } catch (e) { error = e.message; }
-    try { await loadAll(); } catch (e) { error = error || e.message; }
+    try { await (SH.on ? shApLoad() : loadAll()); } catch (e) { error = error || e.message; }
     busy = false;
     showBusy(false);
     if (error) flash = { t: error, k: 'bad' };
     return { out, error };
   }
+  // With shared office data the member's page goes to the server first; the login belongs to that page's person.
+  const mid = (pid) => (SH.on ? COID + ':' + pid : pid);
+  const unmid = (id) => (SH.on && String(id).startsWith(COID + ':') ? String(id).slice(COID.length + 1) : id);
   window.apIssue = async (pid) => {
-    const { out, error } = await appCall(() => api('POST', '/member-logins', { person_id: pid }));
+    const { out, error } = await appCall(async () => { if (SH.on) await mvPublish([pid], true); return api('POST', '/member-logins', { person_id: mid(pid) }); });
     if (!error) F.apNew = { pid, pw: out.password, list: null };
     render();
   };
@@ -437,12 +440,12 @@
   window.apToggle = async (pid) => {
     const l = appL()[pid];
     if (!l) return;
-    const { error } = await appCall(() => api('PATCH', '/member-logins/' + pid, l.locked && l.active ? { unlock: true } : { active: !l.active }));
+    const { error } = await appCall(() => api('PATCH', '/member-logins/' + encodeURIComponent(mid(pid)), l.locked && l.active ? { unlock: true } : { active: !l.active }));
     if (error) return render();
     note(l.locked && l.active ? 'Login unlocked.' : l.active ? 'Login switched off. The member cannot sign in to the app.' : 'Login switched on.');
   };
   window.apRemove = (pid) => askConfirm('Remove the app login of ' + pnn(pid) + '? You can issue a new one later.', async () => {
-    const { error } = await appCall(() => api('DELETE', '/member-logins/' + pid));
+    const { error } = await appCall(() => api('DELETE', '/member-logins/' + encodeURIComponent(mid(pid))));
     F.apNew = null;
     if (error) return render();
     note('Login removed.');
@@ -454,10 +457,11 @@
       const list = [];
       // The server issues a batch at a time. Passwords already issued stay in the list even if a later batch fails.
       await appCall(async () => {
+        if (SH.on) await mvPublish(todo, true);
         let r;
         do {
           r = await api('POST', '/member-logins/bulk');
-          for (const x of r.issued) list.push({ pid: x.person_id, user: x.username, pw: x.password });
+          for (const x of r.issued) list.push({ pid: unmid(x.person_id), user: x.username, pw: x.password });
         } while (r.remaining > 0 && r.issued.length);
       });
       F.apNew = { pid: '', pw: '', list };
@@ -490,6 +494,8 @@
 
   // ---- sign in and out ----
   function signedOut(msg) {
+    MV.hashes = null;
+    MV.off = false;
     SH.on = false;
     SH.base = null;
     SH.st = null;
@@ -803,6 +809,8 @@
     dataFixes();
     if (FIXMSG) { flash = { t: FIXMSG, k: '' }; FIXMSG = ''; }
     shChip(SH.canEdit ? '' : 'view');
+    if (st.me.perms.all || st.me.perms.members) { try { await shApLoad(); } catch (e) { console.warn('Member app logins not loaded', e); } }
+    mvSoon(8000);
   }
 
   // ---- saving ----
@@ -860,7 +868,7 @@
     SH.busy = false;
     if (msg) { flash = { t: msg, k: 'bad' }; render(); }
     if (SH.again) { SH.again = false; return shPush(); }
-    if (done) shChip('saved');
+    if (done) { shChip('saved'); mvSoon(); }
     if (SH.ver - SH.snap >= COMPACT_AFTER) shCompact();
   }
 
@@ -1002,6 +1010,120 @@
     if (SH.again) { SH.again = false; shPush(); }
   }
 
+
+  // ---- member app pages (shared office data) ----
+  // For every member with an app login, the office works out their page (tickets, installments, receipts, auctions,
+  // prize money) from the shared data and sends it to the server when it changes; the member app shows only that page.
+  const MV = { hashes: null, off: false, busy: false, again: false, timer: 0 };
+  const MONS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const fnv = (t) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };
+  const monthsLateOf = (a, b) => { if (b <= a) return 0; const x = a.split('-').map(Number), y = b.split('-').map(Number); return Math.max(0, (y[0] - x[0]) * 12 + (y[1] - x[1]) + (y[2] > x[2] ? 1 : 0)); };
+  function memberView(pid) {
+    const p = P(pid);
+    if (!p) return null;
+    const td0 = today(), chits = [], receipts = [];
+    S.enrolls.filter((e) => e.pid === pid).forEach((e) => {
+      const g = G(e.gid);
+      if (!g) return;
+      const L = ledger(g, e.ticket);
+      if (!L) return;
+      const dueBy = dueByFn(g), inst = chitInst(g), as = auctionsOf(g.id).slice().sort((a, b) => a.no - b.no), pen = {};
+      (L.penRows || []).forEach((x) => { if (!x.on) pen[x.no] = (pen[x.no] || 0) + x.pen; });
+      const rows = L.rows.map((r) => {
+        const by = dueBy(r.date), paid = r.due - r.paid <= 0.005, pays = r.pays || [];
+        return { no: r.no, month: r.date ? MONS[+r.date.slice(5, 7) - 1] + ' ' + r.date.slice(0, 4) : '', due: by || '', inst, div: r2(r.div), payable: r2(r.due), paid,
+          paidOn: paid && pays.length ? pays[pays.length - 1].date : '', left: r2(Math.max(0, r.due - r.paid)), late: !paid && by && by < td0 ? monthsLateOf(by, td0) : 0, pen: r2(pen[r.no] || 0), ps: !!r.ps };
+      });
+      const wa = wonAuction(g.id, e.ticket);
+      let prize = null;
+      if (wa) {
+        const pays = S.payouts.filter((x) => x.aid === wa.id && !x.dis);
+        prize = { company: !!coWon(wa), bid: num(wa.bid), bidPayable: num(wa.prize), comm: num(wa.comm), gst: num(wa.gst), netPrize: num(netOf(wa)),
+          paid: r2(pays.reduce((t, x) => t + num(x.amount), 0)), adjusted: r2(pays.reduce((t, x) => t + num(x.adjBP) + num(x.adjAdv), 0)),
+          payments: pays.map((x) => ({ date: x.date, amount: num(x.amount), adjusted: r2(num(x.adjBP) + num(x.adjAdv)), mode: x.mode || '', ref: x.ref || '' })) };
+        prize.balance = prize.company ? 0 : Math.max(0, r2(prize.netPrize - prize.paid - prize.adjusted));
+      }
+      const k = as.length, last = as[k - 1];
+      let next = '';
+      if (k < num(g.n) && !gIsClosed(g)) { if (last && last.nextDate && last.nextDate >= td0) next = last.nextDate; else { try { next = iso(schedDate(g, k + 1)); } catch (x) { next = ''; } } if (next && next < td0) next = ''; }
+      chits.push({ id: e.id, group: g.name, ticket: e.ticket, amount: num(g.amount), inst, n: num(g.n), have: rows.length, won: L.wonNo || 0, branch: g.branch || '', bylaw: g.bylaw || '',
+        next, time: g.aTimeFrom || '', venue: g.venue || '', rateNps: S.penNPS == null ? 1.2 : num(S.penNPS), ratePs: S.penPS == null ? 1.5 : num(S.penPS), perYear: false,
+        advance: r2(L.advance), penaltyDue: r2(L.penDue), rows, auc: as.map((a) => ({ no: a.no, date: a.date, bid: num(a.bid), div: num(a.div), ticket: a.ticket })), prize, docs: null });
+      rcsOf(g.id, e.ticket).filter((r) => !r.cancel && !r.dis).forEach((r) => receipts.push({ id: r.id, no: rcNo(r), seq: r.no, date: r.date, chit: e.id, group: g.name, ticket: e.ticket,
+        mode: r.mode, insts: r.insts || [], amount: r2(subOf(r)), penalty: num(r.penalty), other: r2(num(r.enrolFee) + num(r.bankCharge) + num(r.otherCharge) + num(r.incCharge)), total: num(r.amount) }));
+    });
+    chits.sort((a, b) => a.group.localeCompare(b.group) || a.ticket - b.ticket);
+    receipts.sort((a, b) => b.date.localeCompare(a.date) || b.seq - a.seq);
+    return { as_of: td0, company: { name: S.company || '', phone: S.coPhone || S.coMobile || '', upi: S.upi || '', upiName: S.upiName || '' },
+      member: { name: p.name || '', mno: mno(p), mobile: pmob(p) || '', since: p.entryDate || '', address: [p.res_door, p.res_street, p.res_addr, p.res_city, p.res_pin].filter(Boolean).join(', ') },
+      chits, receipts };
+  }
+  async function mvLoad() {
+    if (MV.hashes || MV.off) return;
+    try { MV.hashes = new Map((await api('GET', '/member-views/hashes')).map((x) => [x.pid, x.h])); }
+    catch (e) { if (e.status === 403) MV.off = true; throw e; }
+  }
+  // Sends the pages of these members (default: everyone with a page already) that changed since they were last sent.
+  async function mvPublish(pids, force) {
+    if (!SH.on || !SH.canEdit) return;
+    await mvLoad();
+    if (MV.off) return;
+    const out = [];
+    for (const pid of pids || [...MV.hashes.keys()]) {
+      const v = memberView(pid);
+      if (!v || !num(P(pid).mno)) continue;
+      const data = JSON.stringify(v), h = fnv(data);
+      if (!force && MV.hashes.get(pid) === h) continue;
+      out.push({ pid, mno: num(P(pid).mno), name: P(pid).name || '', h, data });
+    }
+    for (let i = 0; i < out.length; i += 40) {
+      const part = out.slice(i, i + 40);
+      await api('POST', '/member-views', { prefix: S.mPrefix == null ? undefined : String(S.mPrefix), views: part });
+      part.forEach((x) => MV.hashes.set(x.pid, x.h));
+    }
+    return out.length;
+  }
+  // After saves (and once when the page opens, so dates move on each day), quietly bring the members' pages up to date.
+  function mvSoon(ms) {
+    clearTimeout(MV.timer);
+    MV.timer = setTimeout(async () => {
+      if (MV.busy) { MV.again = true; return; }
+      MV.busy = true;
+      try { await mvPublish(); } catch (e) { console.warn('Member app pages not sent', e); }
+      MV.busy = false;
+      if (MV.again) { MV.again = false; mvSoon(2000); }
+    }, ms == null ? 5000 : ms);
+  }
+  // Selfies members took in the member app: shown in the office (member pages, account copy) when the office has no photo of its own.
+  const MPH = { has: new Set(), cache: new Map(), wait: new Set() };
+  const mphUrl = (pid) => '/persons/' + encodeURIComponent(COID + ':' + pid) + '/photo';
+  window.cmMemberPhoto = (pid) => {
+    if (!SH.on || !MPH.has.has(pid)) return '';
+    if (MPH.cache.has(pid)) return MPH.cache.get(pid);
+    if (!MPH.wait.has(pid)) {
+      MPH.wait.add(pid);
+      api('GET', mphUrl(pid)).then((r) => { MPH.cache.set(pid, r.photo || ''); if (r.photo && window.phArrived) window.phArrived(pid, r.photo); }, () => {});
+    }
+    return '';
+  };
+  window.cmMemberPhotoGet = async (pid) => {
+    if (!SH.on || !MPH.has.has(pid)) return '';
+    if (MPH.cache.has(pid)) return MPH.cache.get(pid);
+    try { const r = await api('GET', mphUrl(pid)); MPH.cache.set(pid, r.photo || ''); return r.photo || ''; } catch (e) { return ''; }
+  };
+  // Member app logins as the office's Customer app logins page shows them.
+  async function shApLoad() {
+    const out = {};
+    const pre = COID + ':';
+    MPH.has.clear();
+    for (const l of await api('GET', '/member-logins')) {
+      const pid = String(l.person_id).startsWith(pre) ? String(l.person_id).slice(pre.length) : l.person_id;
+      if (l.has_photo) { if (!MPH.has.has(pid)) MPH.cache.delete(pid); MPH.has.add(pid); }
+      out[pid] = { must: !!l.must_change, active: !!l.active, locked: !!l.locked, issued: (l.issued_at || '').slice(0, 10), by: l.issued_by || '', last: l.last_sign_in || '' };
+    }
+    S.appLogins = out;
+  }
+
   // ---- picking up other computers' changes ----
   async function shPoll() {
     if (!SH.on || SH.busy || !token || document.visibilityState === 'hidden') return;
@@ -1058,6 +1180,8 @@
     if (SH.busy || SH.offline || diff(SH.base, S).length) { e.preventDefault(); e.returnValue = ''; }
   });
   setInterval(shPoll, 15000);
+  // new member selfies and login changes show up without reloading
+  setInterval(() => { if (SH.on && document.visibilityState === 'visible' && SH.st && (SH.st.me.perms.all || SH.st.me.perms.members)) shApLoad().catch(() => {}); }, 600000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') shPoll(); });
 
   // ---- moving a company's data from this browser to the server (once, by the owner) ----
@@ -1220,7 +1344,6 @@
   window.go = function (page) {
     if (SH.on) {
       if (page === 'super') return note('The software provider\'s console is a separate page: /apps/admin.html', 'bad');
-      if (page === 'appusers') return note('Member app logins will work once the members are set up for the member app (a later step).', 'bad');
     } else if (NOT_YET_PAGES[page]) return note(NOT_YET_PAGES[page] + ' is not available in the online version yet. It will be added in a later step.', 'bad');
     if (page === 'staff') { SF.list = null; SF.give = null; }
     return localGo.apply(this, arguments);
