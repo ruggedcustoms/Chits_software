@@ -5321,6 +5321,13 @@ function dataFixes(){S.fixes=S.fixes||[];const nm=x=>low(x).replace(/\s+/g,'');
   S.receipts=S.receipts.filter(x=>!ids.has(x.id));S.fixKept=S.fixKept||{};S.fixKept['del-ft10-0223']=JSON.parse(JSON.stringify(L));S.fixes.push('del-ft10-0223');
   if(L.length)log('Deleted '+L.length+' FT-10 receipts dated 23-02-2026: '+L.map(r=>rcNo(r)).join(', '));save();
   FIXMSG=(FIXMSG?FIXMSG+' ':'')+(L.length?'FT-10: '+L.length+' receipt'+(L.length>1?'s':'')+' dated 23-02-2026 deleted ('+inr(L.reduce((q,r)=>q+num(r.amount),0))+', tickets '+[...new Set(L.map(r=>r.ticket))].sort((a,b)=>a-b).join(', ')+')'+(adv?'; '+adv+' of them came from advance receipts, which are back to waiting to be adjusted':'')+'.':'FT-10: no receipts dated 23-02-2026 were found.')}}
+ /* 01-12-2026, asked by the owner: delete the HP-26 receipts dated 05-06-2025 (first installment), to be entered again; removed like "Delete ticked". Copies kept in S.fixKept['del-hp26-0605'] */
+ {const g=S.groups.find(x=>low(x.name).replace(/\s+/g,'')==='hp-26');
+ if(g&&!S.fixes.includes('del-hp26-0605')){const L=S.receipts.filter(r=>r.gid===g.id&&r.date==='2025-06-05'),ids=new Set(L.map(r=>r.id)),adv=L.filter(r=>r.fut).length;
+  S.future.forEach(f=>{f.adj=(f.adj||[]).filter(a=>!ids.has(a.rid))});(S.pdcs||[]).forEach(x=>{if(ids.has(x.rid)){x.status='Pending';delete x.rid;delete x.passedOn}});(S.transfers||[]).forEach(x=>{if(ids.has(x.rid))delete x.rid});
+  S.receipts=S.receipts.filter(x=>!ids.has(x.id));S.fixKept=S.fixKept||{};S.fixKept['del-hp26-0605']=JSON.parse(JSON.stringify(L));S.fixes.push('del-hp26-0605');
+  if(L.length)log('Deleted '+L.length+' HP-26 receipts dated 05-06-2025: '+L.map(r=>rcNo(r)).join(', '));save();
+  FIXMSG=(FIXMSG?FIXMSG+' ':'')+(L.length?'HP-26: '+L.length+' receipt'+(L.length>1?'s':'')+' dated 05-06-2025 deleted ('+inr(L.reduce((q,r)=>q+num(r.amount),0))+', tickets '+[...new Set(L.map(r=>r.ticket))].sort((a,b)=>a-b).join(', ')+')'+(adv?'; '+adv+' of them came from advance receipts, which are back to waiting to be adjusted':'')+'.':'HP-26: no receipts dated 05-06-2025 were found.')}}
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */
