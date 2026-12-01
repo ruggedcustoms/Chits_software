@@ -261,7 +261,8 @@ const rcFyOf=r=>{if(!r)return null;if(r.fyNo)return{fy:r.fyY||fyYY(r.date),n:+r.
 const rcNo=r=>{if(!r)return'';const x=rcFyOf(r);return x?x.fy+'/'+x.n:String(r.oldNo||r.no)};
 let RFY=null;const rcFyMax=fy=>{if(!RFY||RFY.s!==S.receipts){const m={};S.receipts.forEach(r=>{const x=rcFyOf(r);if(x&&x.n>(m[x.fy]||0))m[x.fy]=x.n});RFY={s:S.receipts,m}}return RFY.m[fy]||0};
 const rcNextNo=d=>{const fy=fyYY(d);return fy+'/'+(rcFyMax(fy)+1)};
-const rcFy=r=>{let x=rcFyOf(r);if(!x&&String(r.oldNo||'').trim())return r;if(!x){const fy=fyYY(r.date);r.fyY=fy;r.fyNo=rcFyMax(fy)+1;x={fy,n:r.fyNo}}else rcFyMax(x.fy);if(x.n>(RFY.m[x.fy]||0))RFY.m[x.fy]=x.n;return r};
+/* a new receipt also keeps who entered it (the signed-in staff member), printed under Cashier */
+const rcFy=r=>{if(!('by' in r)&&ST.user)r.by=ST.user.name||ST.user.user||'';let x=rcFyOf(r);if(!x&&String(r.oldNo||'').trim())return r;if(!x){const fy=fyYY(r.date);r.fyY=fy;r.fyNo=rcFyMax(fy)+1;x={fy,n:r.fyNo}}else rcFyMax(x.fy);if(x.n>(RFY.m[x.fy]||0))RFY.m[x.fy]=x.n;return r};
 let JC=null;const jointAt=(gid,t)=>{if(!JC){JC=new Map;S.enrolls.forEach(e=>{if(e.joint&&e.joint.length)JC.set(e.gid+'|'+e.ticket,e)})}return JC.get(gid+'|'+t)};
 const tnm=(o,f)=>{const e=o&&o.gid!=null&&o.ticket!=null?jointAt(o.gid,o.ticket):null;return[f(o?o.pid:'')].concat(e&&e.pid===o.pid?jointOf(e).map(pname):[]).join(' & ')};
 const pnt=o=>tnm(o,pnn),pnj=o=>tnm(o,pname);
@@ -2424,7 +2425,9 @@ function rcCopy(r,label){const g=G(r.gid)||{},p=P(r.pid)||{},L=r.cancel?null:led
  <div class="rcp-w"><b>Rupees ${words(r.amount)} Only</b></div>
  <div class="rcp-f">Form No XVI Under Sec. 23 of Chit Funds Act. 1982 (See Rule 25 of Chit Fund Rules 2008)</div>
  <div class="rcp-g"><i>GST Regn. No.</i> ${esc(S.coGstin||'')}</div>
- <div class="rcp-s"><span>Cheque Subject to realisation</span><span>Cashier${r.by?': '+esc(r.by):''}</span><span>Manager/Accountant</span></div></div>`}
+ <div class="rcp-s"><span>Cheque Subject to realisation</span><span>Cashier${rcBy(r)?'<br><b>'+esc(rcBy(r))+'</b>':''}</span><span>Manager/Accountant</span></div></div>`}
+/* who entered a receipt: kept on the receipt, or for older ones the staff member the activity log names */
+const rcBy=r=>r.by||((S.log||[]).find(l=>l.by&&String(l.a||'').startsWith('Receipt '+rcNo(r)+':'))||{}).by||'';
 const RCP_CSS=`<style>.rcp{border:1.5px solid #333;border-radius:4px;padding:8px 12px;margin:0 0 8px;font-size:12.5px;line-height:1.35;color:#000;background:#fff;page-break-inside:avoid}.rcp i{font-style:normal;color:#555;margin-right:6px}.rcp-h{display:flex;gap:10px;align-items:flex-start;border-bottom:1px solid #999;padding-bottom:4px}.rcp-logo img{max-height:46px;max-width:120px}.rcp-co{flex:1;text-align:center}.rcp-co b{font-size:17px}.rcp-co div{font-size:11px;color:#444}.rcp-lab{font-size:12px;font-weight:700;white-space:nowrap}.rcp-row{display:flex;justify-content:space-between;gap:12px;margin-top:4px}.rcp-row .r{text-align:right}.rcp-box{display:flex;border:1.5px solid #333;border-radius:10px;margin-top:6px;overflow:hidden}.rcp-c{flex:1;padding:4px 8px;border-right:1px solid #333}.rcp-c:last-child{border-right:0;flex:1.7}.rcp-c.mid{flex:1}.rcp-t{text-align:center;font-weight:700;border-bottom:1px solid #999;margin:0 -8px 4px;padding-bottom:2px}.rcp-l{display:flex;justify-content:space-between}.rcp-l.tot{border-top:1px solid #333;margin-top:2px;font-weight:700}.rcp-n{font-size:11px;color:#333}.rcp-m{border-collapse:collapse;width:100%;font-size:11.5px}.rcp-m th{font-weight:600;color:#444;border-bottom:1px solid #999;text-align:left;padding:1px 3px}.rcp-m td{padding:1px 3px}.rcp-m .r{text-align:right}.rcp-m .tt td{border-top:1px solid #999;font-weight:700}.rcp-w{border:1.5px solid #333;border-radius:10px;padding:3px 8px;margin-top:6px}.rcp-f{text-align:center;font-size:11px;color:#444;margin-top:4px}.rcp-g{margin-top:4px;font-size:11px}.rcp-s{display:flex;justify-content:space-between;margin-top:18px;font-size:11px;color:#333}.rcp-cut{border-top:1.5px dotted #666;margin:4px 0 8px}@media print{.rcp-cut{margin:3mm 0}}</style>`;
 function printPage(r){const dup=(r.prints||0)>0,n=(r.prints||0)+1;
  return`${RCP_CSS}
@@ -4056,7 +4059,7 @@ function imEngine(){
   const ag=o.agent?findP(o.agent):{};if(o.agent&&!ag.p)w.push('Collected by "'+o.agent+'" not found, left blank');
   if(date>today())w.push('Receipt date is in the future');
   const cq=/cheque|dd/i.test(mode);
-  S.receipts.push(rcFy({id:uid(),no:++S.seq.r,date,mode,gid:g.id,ticket:t,pid:e.pid,bpFrom,tr:cq?'':o.chqNo,trDate:'',agent:ag.p?ag.p.id:'',amount,penalty:pen,enrolFee:ef,bankCharge:0,otherCharge:oth,reason:o.reason,chq:{no:cq?o.chqNo:'',bank:o.bank,date:cq?date:'',place:''},cancel:false,insts,oldNo:o.oldNo}));
+  S.receipts.push(rcFy({by:'',id:uid(),no:++S.seq.r,date,mode,gid:g.id,ticket:t,pid:e.pid,bpFrom,tr:cq?'':o.chqNo,trDate:'',agent:ag.p?ag.p.id:'',amount,penalty:pen,enrolFee:ef,bankCharge:0,otherCharge:oth,reason:o.reason,chq:{no:cq?o.chqNo:'',bank:o.bank,date:cq?date:'',place:''},cancel:false,insts,oldNo:o.oldNo}));
   rk.add(ok_);rk.add(nat);if(o.oldNo){const q=g.id+'|#'+low(o.oldNo);rkT.set(q,(rkT.get(q)||[]).concat(t))}return['ok','',w]};
   /* vouchers: several rows with the same voucher no. make one voucher */
  const acFind=s=>{s=String(s||'').trim();if(!s)return null;const l=low(s);if(l==='cash'||l==='cash in hand'||l==='cash a/c')return A.cash;
