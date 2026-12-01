@@ -924,7 +924,7 @@ function pageDash(){
  const live=S.receipts.filter(r=>!r.cancel&&!r.dis),tdy=live.filter(r=>r.date===today()).reduce((s,r)=>s+num(r.amount),0),mo=live.filter(r=>r.date.startsWith(today().slice(0,7))).reduce((s,r)=>s+num(r.amount),0);
  const up=S.groups.filter(g=>dashShown(g)&&auctionsOf(g.id).length<num(g.n)).map(g=>({g,d:schedDate(g,auctionsOf(g.id).length+1)})).sort((a,b)=>a.d-b.d);
  return`<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h1>Dashboard</h1><p class="sub">${esc(S.company||'Your chit business')} at a glance.</p></div>
- <label class="f" style="max-width:260px">Calls, attention and auctions for<select id="dash_g" onchange="dashSet(this.value)">${(()=>{const o=(k,l)=>`<option value="${k}" ${dashF()===k?'selected':''}>${esc(l)}</option>`,srt=[...S.groups].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})),run=srt.filter(g=>!gIsClosed(g)),cl=srt.filter(g=>gIsClosed(g));
+ <label class="f" style="max-width:260px">Calls, attention, auctions and graphs for<select id="dash_g" onchange="dashSet(this.value)">${(()=>{const o=(k,l)=>`<option value="${k}" ${dashF()===k?'selected':''}>${esc(l)}</option>`,srt=[...S.groups].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})),run=srt.filter(g=>!gIsClosed(g)),cl=srt.filter(g=>gIsClosed(g));
   return o('run','All running groups')+o('closed','All closed groups')+o('all','All groups')+(run.length?`<optgroup label="One running group">${run.map(g=>o('g:'+g.id,g.name)).join('')}</optgroup>`:'')+(cl.length?`<optgroup label="One closed group">${cl.map(g=>o('g:'+g.id,g.name)).join('')}</optgroup>`:'')})()}</select></label></div>
  <div class="tiles"><div class="tile"><b>${S.groups.length}</b><span>Chit groups</span></div><div class="tile"><b>${tk}</b><span>Subscriber tickets</span></div>
  <div class="tile"><b>${inr(tdy)}</b><span>Collected today</span></div><div class="tile"><b>${inr(mo)}</b><span>Collected this month</span></div>
@@ -3050,11 +3050,12 @@ function repCharts(R,o){const rows=(o&&o.rows)||[];if(!rows.length||o.doc)return
  else if(id==='debtors'||id==='creditors')top(id==='debtors'?'Who owes the company':'What the company owes',r=>String(r[0]),1,10);
  else if(id==='bchq')donut('Cheques by status',sumBy(r=>r[5],()=>1),1);
  return out.filter(Boolean).length?`<div class="chgrid">${out.filter(Boolean).join('')}</div>`:''}
-function dashCharts(){const live=S.receipts.filter(r=>!r.cancel&&!r.dis),m={},d=new Date(today());const ks=[];for(let i=5;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1),k=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');ks.push(k);m[k]=0}
+/* graphs follow the dashboard's group choice (running groups by default); outstanding counts only installments past their due date */
+function dashCharts(){const live=S.receipts.filter(r=>!r.cancel&&!r.dis&&dashShown(G(r.gid))),m={},d=new Date(today());const ks=[];for(let i=5;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1),k=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');ks.push(k);m[k]=0}
  live.forEach(r=>{const k=r.date.slice(0,7);if(k in m)m[k]+=num(r.amount)});const ga={},st={};
- S.groups.forEach(g=>enrollsOf(g.id).forEach(e=>{if(e.pid==='CO')return;const L=ledger(g,e.ticket);if(L&&L.balance>0.5)ga[g.name]=(ga[g.name]||0)+L.balance;const s=tstat(g,e.ticket)[0];st[s]=(st[s]||0)+1}));
+ S.groups.filter(dashShown).forEach(g=>enrollsOf(g.id).forEach(e=>{if(e.pid==='CO')return;const L=ledger(g,e.ticket);if(L&&L.balance>0.5){const od=overdueOf(g,L).amt;if(od>0.5)ga[g.name]=(ga[g.name]||0)+od}const s=tstat(g,e.ticket)[0];st[s]=(st[s]||0)+1}));
  const gl=Object.entries(ga).sort((a,b)=>b[1]-a[1]).slice(0,8);
- return`<div class="card"><h2>Graphs</h2><div class="chgrid">${chBar('Collection, last 6 months',ks.map(chMonL),[{name:'Collected',vals:ks.map(k=>m[k])}])}${gl.length?chHBar('Outstanding by group',gl.map(x=>x[0]),gl.map(x=>x[1])):''}${chDonut('Tickets by status',Object.keys(st),Object.values(st),1)}</div></div>`}
+ return`<div class="card"><h2>Graphs</h2><div class="chgrid">${chBar('Collection, last 6 months',ks.map(chMonL),[{name:'Collected',vals:ks.map(k=>m[k])}])}${gl.length?chHBar('Overdue by group (past the due date)',gl.map(x=>x[0]),gl.map(x=>x[1])):''}${chDonut('Tickets by status',Object.keys(st),Object.values(st),1)}</div></div>`}
 function repPrint(){ui={page:'reports',sub:F.rep.id==='account'&&F.rep.ticket?'acprint':'print'};render();scrollTo(0,0)}
 function repPrintPage(){const d=repData();
  return`<style>@page{size:landscape;margin:10mm}.rp-t{width:100%;border-collapse:collapse;font-size:12px}.rp-t th,.rp-t td{border:1px solid #888;padding:4px 6px;text-align:left}.rp-t th{background:#e8eeed}.rp-t .r{text-align:right}.rp-t tfoot td{font-weight:700;background:#f1f4f3}@media print{.rp-t th{background:#eee!important}}</style>
