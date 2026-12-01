@@ -2066,8 +2066,10 @@ function pdPop(){const d=pdDue();if(document.getElementById('pd-ov'))return true
 const callMonths=()=>Math.max(1,num(S.callMonths)||2);
 /* an installment falls due this many days after its auction (Settings; 10 when not set). An auction entered with its own later due date keeps that date. */
 const callGrace=()=>S.callGrace==null||S.callGrace===''?10:Math.max(0,Math.round(num(S.callGrace)));
-function overdueOf(g,L){const ad=new Map();auctionsOf(g.id).forEach(a=>ad.set(a.dueDate||a.date,a.date));let amt=0,since='';const td0=today();
- L.rows.forEach(r=>{const un=r.due-r.paid;if(un<=0.005||!r.date)return;const aDate=ad.get(r.date),by=aDate&&r.date>aDate?r.date:addDays(r.date,callGrace());if(by<td0){amt+=un;if(!since||by<since)since=by}});
+/* the due date of an installment from its ledger date (the auction's date or its own due date) */
+function dueByFn(g){const ad=new Map();auctionsOf(g.id).forEach(a=>ad.set(a.dueDate||a.date,a.date));const k=callGrace();return d=>{if(!d)return d;const aDate=ad.get(d);return aDate&&d>aDate?d:addDays(d,k)}}
+function overdueOf(g,L){const dueBy=dueByFn(g);let amt=0,since='';const td0=today();
+ L.rows.forEach(r=>{const un=r.due-r.paid;if(un<=0.005||!r.date)return;const by=dueBy(r.date);if(by<td0){amt+=un;if(!since||by<since)since=by}});
  return{amt:Math.round(amt*100)/100,since}}
 function callList(){const out=[],td0=today();
  S.groups.forEach(g=>{if(!auctionsOf(g.id).length)return;
@@ -3133,7 +3135,8 @@ const scGrade=s=>(SC_BANDS.find(b=>s>=b[0])||SC_BANDS[4]);
 const dayDiff=(a,b)=>Math.round((new Date(a)-new Date(b))/864e5);
 const scQ=(L,paid)=>paid?(L<=-3?1:L<=0?.95:L<=5?.8:L<=15?.6:L<=30?.4:L<=60?.2:0):(L<=5?.6:L<=15?.4:L<=30?.2:0);
 function scRows(g,t){const e=enrollOf(g.id,t);if(!e||e.pid==='CO')return[];const L=ledger(g,t);if(!L)return[];
- const rows=L.rows.filter(r=>r.due>0.005).map(r=>({no:r.no,due:r.due,date:r.date,paid:0,done:null})),by=new Map(rows.map(r=>[r.no,r]));
+ /* paid early, on time or late is counted from the due date: the days set in Settings after the auction (10 when not set) */
+ const dueBy=dueByFn(g),rows=L.rows.filter(r=>r.due>0.005).map(r=>({no:r.no,due:r.due,date:dueBy(r.date),paid:0,done:null})),by=new Map(rows.map(r=>[r.no,r]));
  const rs=rcsOf(g.id,t).filter(r=>!r.cancel&&!r.dis&&!r.settled).sort((a,b)=>a.date.localeCompare(b.date)||a.no-b.no);
  const put=(r,x,d)=>{const k=Math.min(x,r.due-r.paid);if(k>0){r.paid+=k;if(r.due-r.paid<=0.005&&!r.done)r.done=d}return k};
  rs.forEach(rc=>{let amt=subOf(rc);(rc.insts||[]).slice().sort((a,b)=>a-b).forEach(k=>{const r=by.get(k);if(r)amt-=put(r,amt,rc.date)});for(const r of rows){if(amt<=0.005)break;if(r.due-r.paid>0.005)amt-=put(r,amt,rc.date)}});
