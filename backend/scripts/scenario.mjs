@@ -46,7 +46,9 @@ console.log(`\nAPI: ${BASE}\n\n1. Company, staff and members`);
 eq('health', (await ok('GET', '/api/health')).ok, true);
 eq('setup refused without the key', (await call('POST', '/api/setup', { company_name: 'x' })).status, 403);
 
-const logins = { owner: pw(), manager: pw(), accountant: pw(), agent: pw(), agent2: pw(), viewer: pw() };
+// Staff other than the owner use a 6-digit number.
+const pin = () => { for (;;) { const p = String(100000 + Math.floor(Math.random() * 900000)); if (!/^(\d)\1+$/.test(p) && !'0123456789012345'.includes(p) && !'9876543210987654'.includes(p)) return p; } };
+const logins = { owner: pw(), manager: pin(), accountant: pin(), agent: pin(), agent2: pin(), viewer: pin() };
 const co = await ok('POST', '/api/setup', { company_name: 'Test Chits Pvt Ltd', admin_name: 'Test Owner', username: 'owner', password: logins.owner, city: 'Bengaluru', state: 'Karnataka' }, null, { 'x-setup-key': SETUP_KEY });
 const login = async (username) => (await ok('POST', '/api/auth/login', { company_id: co.company_id, username, password: logins[username] })).token;
 const owner = await login('owner');
@@ -268,11 +270,11 @@ check('login issued: username is the member number, 6-digit password', /^[A-Z]*0
 const ml = await ok('POST', '/api/member/login', { company_id: co.company_id, username: iss2.username.toLowerCase(), password: iss2.password });
 eq('first sign-in must change the password', ml.must_change, true);
 eq('nothing shown until the password is changed', (await mcall('GET', '/api/member/home', null, ml.token)).status, 403);
-eq('wrong current password refused', (await mcall('POST', '/api/member/password', { current_password: '000000', new_password: 'Garden42' }, ml.token)).status, 400);
+eq('wrong current password refused', (await mcall('POST', '/api/member/password', { current_password: '000000', new_password: '482915' }, ml.token)).status, 400);
 eq('too easy a password refused', (await mcall('POST', '/api/member/password', { current_password: iss2.password, new_password: '111111' }, ml.token)).status, 400);
-await ok('POST', '/api/member/password', { current_password: iss2.password, new_password: 'Garden42' }, ml.token);
+await ok('POST', '/api/member/password', { current_password: iss2.password, new_password: '482915' }, ml.token);
 eq('temporary password stops working', (await call('POST', '/api/member/login', { company_id: co.company_id, username: iss2.username, password: iss2.password })).status, 401);
-const m2 = await ok('POST', '/api/member/login', { company_id: co.company_id, username: iss2.username, password: 'Garden42' });
+const m2 = await ok('POST', '/api/member/login', { company_id: co.company_id, username: iss2.username, password: '482915' });
 eq('new password works, no change needed', m2.must_change, false);
 const h2 = await ok('GET', '/api/member/home', null, m2.token);
 check('member sees only their own ticket', h2.chits.length === 1 && h2.chits[0].group === 'TEST-20' && h2.chits[0].ticket === 2, JSON.stringify(h2.chits.map((c) => [c.group, c.ticket])));
@@ -285,7 +287,7 @@ eq('member: name', h2.member.name, 'Test Member 02');
 
 const iss1 = await ok('POST', '/api/member-logins', { person_id: persons.m1 }, owner);
 const m1t = (await ok('POST', '/api/member/login', { company_id: co.company_id, username: iss1.username, password: iss1.password })).token;
-await ok('POST', '/api/member/password', { current_password: iss1.password, new_password: 'River77x' }, m1t);
+await ok('POST', '/api/member/password', { current_password: iss1.password, new_password: '730264' }, m1t);
 const h1 = await ok('GET', '/api/member/home', null, m1t);
 check('member with two chits sees both, nobody else\'s', h1.chits.length === 2 && h1.chits.every((c) => c.ticket === 1), JSON.stringify(h1.chits.map((c) => [c.group, c.ticket])));
 
@@ -298,10 +300,10 @@ eq('logins listed', (await ok('GET', '/api/member-logins', null, owner)).length,
 
 await ok('PATCH', `/api/member-logins/${persons.m1}`, { active: false }, owner);
 eq('switched-off login: open session ends', (await mcall('GET', '/api/member/home', null, m1t)).status, 401);
-eq('switched-off login: cannot sign in', (await call('POST', '/api/member/login', { company_id: co.company_id, username: iss1.username, password: 'River77x' })).status, 403);
+eq('switched-off login: cannot sign in', (await call('POST', '/api/member/login', { company_id: co.company_id, username: iss1.username, password: '730264' })).status, 403);
 
 for (let i = 0; i < 5; i++) await call('POST', '/api/member/login', { company_id: co.company_id, username: iss2.username, password: 'wrong-pin' });
-eq('5 wrong passwords lock the member login', (await call('POST', '/api/member/login', { company_id: co.company_id, username: iss2.username, password: 'Garden42' })).status, 423);
+eq('5 wrong passwords lock the member login', (await call('POST', '/api/member/login', { company_id: co.company_id, username: iss2.username, password: '482915' })).status, 423);
 const reset = await ok('POST', '/api/member-logins', { person_id: persons.m2 }, owner);
 const after = await ok('POST', '/api/member/login', { company_id: co.company_id, username: iss2.username, password: reset.password });
 eq('office reset unlocks and asks for a new password', after.must_change, true);

@@ -1,6 +1,16 @@
 {
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://chit-master-api.chit-master-api.workers.dev/api/:path*" },
-    { "source": "/((?!apps/|assets/|api/).*)", "destination": "/index.html" }
+    {
+      "source": "/api/:path*",
+      "destination": "https://chit-master-api.chit-master-api.workers.dev/api/:path*"
+    },
+    {
+      "source": "/login",
+      "destination": "/apps/login.html"
+    },
+    {
+      "source": "/((?!apps/|assets/|api/).*)",
+      "destination": "/index.html"
+    }
   ]
 }

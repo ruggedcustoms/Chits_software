@@ -1,7 +1,7 @@
 // First-time setup, sign in and out, and staff logins.
 
-import { bad, conflict, forbidden, json, newId, notFound, readBody, str, todayIst } from '../lib/http.js';
-import { checkPasswordRules, hashPassword, login, logout, requirePerm, sha256Hex, verifyPassword } from '../lib/auth.js';
+import { HttpError, bad, conflict, forbidden, json, newId, notFound, readBody, str, todayIst } from '../lib/http.js';
+import { checkPasswordRules, checkStaffPassword, hashPassword, login, logout, memberLogin, requirePerm, sha256Hex, verifyPassword } from '../lib/auth.js';
 import { auditStatement } from '../lib/books.js';
 import { cleanCode, companyStatements } from '../lib/company.js';
 import { licenceMessage } from '../lib/licence.js';
@@ -74,9 +74,9 @@ async function me({ env, ctx }) {
 async function changePassword({ request, env, ctx }) {
   const b = await readBody(request);
   const db = env.DB;
-  const user = await db.prepare('SELECT password_hash FROM users WHERE id = ?').bind(ctx.user.id).first();
+  const user = await db.prepare('SELECT u.password_hash, r.is_system FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ?').bind(ctx.user.id).first();
   if (typeof b.current_password !== 'string' || !(await verifyPassword(b.current_password, user.password_hash))) throw bad('Your current password is wrong.');
-  const pwErr = checkPasswordRules(b.new_password);
+  const pwErr = checkStaffPassword(b.new_password, !!user.is_system);
   if (pwErr) throw bad(pwErr);
   if (b.new_password === b.current_password) throw bad('Choose a new password, different from the current one.');
   await db.batch([
@@ -109,9 +109,9 @@ async function findRole(db, companyId, b) {
   const roleId = str(b, 'role_id');
   const roleName = str(b, 'role');
   const role = roleId
-    ? await db.prepare('SELECT id, name FROM roles WHERE company_id = ? AND id = ?').bind(companyId, roleId).first()
+    ? await db.prepare('SELECT id, name, is_system FROM roles WHERE company_id = ? AND id = ?').bind(companyId, roleId).first()
     : roleName
-      ? await db.prepare('SELECT id, name FROM roles WHERE company_id = ? AND name = ?').bind(companyId, roleName).first()
+      ? await db.prepare('SELECT id, name, is_system FROM roles WHERE company_id = ? AND name = ?').bind(companyId, roleName).first()
       : null;
   if (!role) throw bad('Choose a role.');
   return role;
@@ -123,9 +123,10 @@ async function createUser({ request, env, ctx }) {
   const db = env.DB;
   const name = str(b, 'name', { required: true });
   const username = str(b, 'username', { required: true, max: 40, label: 'user name' });
-  const pwErr = checkPasswordRules(b.password);
-  if (pwErr) throw bad(pwErr);
+  if (looksLikeMemberNo(username)) throw bad('A staff username cannot look like a member number. Use a name, for example "dakshayani".');
   const role = await findRole(db, ctx.companyId, b);
+  const pwErr = checkStaffPassword(b.password, !!role.is_system);
+  if (pwErr) throw bad(pwErr);
   const personId = str(b, 'person_id');
   if (personId && !(await db.prepare('SELECT 1 FROM persons WHERE company_id = ? AND id = ?').bind(ctx.companyId, personId).first())) throw notFound('Person');
   if (role.name === 'Collection agent' && !personId) throw bad('A collection agent login must be linked to the agent (person_id).');
@@ -158,7 +159,8 @@ async function updateUser({ request, env, ctx, params }) {
     sets.push('role_id = ?'); vals.push(role.id); changes.push(`role ${role.name}`);
   }
   if (b.password != null) {
-    const pwErr = checkPasswordRules(b.password);
+    const newRole = b.role_id || b.role ? await findRole(db, ctx.companyId, b) : null;
+    const pwErr = checkStaffPassword(b.password, !!(newRole ? newRole.is_system : user.is_system));
     if (pwErr) throw bad(pwErr);
     // A password set by someone else is temporary: the user must choose their own at the next sign-in.
     sets.push('password_hash = ?', 'must_change = ?'); vals.push(await hashPassword(b.password), user.id === ctx.user.id ? 0 : 1); changes.push('password reset');
@@ -175,6 +177,26 @@ async function updateUser({ request, env, ctx, params }) {
   return json({ ok: true, changes });
 }
 
+// One sign-in for everyone in a company (the /login page): a staff username opens the office software,
+// a member number opens the member app. Staff usernames never look like member numbers (see createUser).
+async function signInAny({ request, env }) {
+  const b = await readBody(request);
+  const username = str(b, 'username', { required: true, label: 'username' });
+  if (typeof b.password !== 'string' || !b.password) throw bad('Enter the password.');
+  const db = env.DB;
+  const companyId = await companyIdFrom(db, b);
+  const ip = request.headers.get('cf-connecting-ip');
+  const plain = (e) => (e instanceof HttpError && e.status === 401 ? new HttpError(401, 'Wrong username or password.') : e);
+  const staff = await db.prepare('SELECT 1 FROM users WHERE company_id = ? AND username = ?').bind(companyId, username).first();
+  try {
+    if (staff) return json({ kind: 'staff', ...(await login(db, companyId, username, b.password, ip)) });
+    return json({ kind: 'member', ...(await memberLogin(db, companyId, username, b.password, ip)) });
+  } catch (e) { throw plain(e); }
+}
+
+// A member number: up to five letters, then five or more digits (SSCP01113, M00084), or digits only.
+const looksLikeMemberNo = (u) => /^[A-Za-z]{0,5}\d{5,}$/.test(u) || /^\d+$/.test(u);
+
 async function signIns({ env, ctx, query }) {
   requirePerm(ctx, 'staff');
   const limit = Math.min(Number(query.get('limit')) || 100, 500);
@@ -185,6 +207,7 @@ async function signIns({ env, ctx, query }) {
 export const authRoutes = [
   ['POST', '/api/setup', setup, { public: true }],
   ['POST', '/api/auth/login', signIn, { public: true }],
+  ['POST', '/api/login', signInAny, { public: true }],
   ['POST', '/api/auth/logout', signOut],
   ['GET', '/api/auth/me', me],
   ['POST', '/api/auth/password', changePassword],

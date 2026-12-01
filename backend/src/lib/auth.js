@@ -184,11 +184,20 @@ export function tempPassword() {
   return String(100000 + (a[0] % 900000));
 }
 
+// Staff (except the owner) and members use a 6-digit number as their password, one that is not easy to guess.
+export function checkPin(pin) {
+  if (typeof pin !== 'string' || !/^\d{6}$/.test(pin)) return 'The password must be exactly 6 digits.';
+  if (/^(\d)\1+$/.test(pin)) return 'The password cannot be one digit repeated, like 111111.';
+  if ('0123456789012345'.includes(pin) || '9876543210987654'.includes(pin)) return 'The password cannot be digits in order, like 123456.';
+  return null;
+}
+// The owner keeps a longer password; everyone else on staff uses a 6-digit number.
+export const checkStaffPassword = (password, isOwner) => (isOwner ? checkPasswordRules(password) : checkPin(password));
+
 export function checkMemberPassword(password, username) {
-  if (typeof password !== 'string' || password.length < 6) return 'Password must be at least 6 characters.';
-  if (/^(.)\1+$/.test(password)) return 'Password cannot be one character repeated.';
-  if (['123456', '1234567', '12345678', '654321'].includes(password)) return 'This password is too easy to guess.';
-  if (username && password.replace(/\D/g, '') === String(username).replace(/\D/g, '') && /^\d+$/.test(password)) return 'Password cannot be your member number.';
+  const e = checkPin(password);
+  if (e) return e;
+  if (username && Number(password) === Number(String(username).replace(/\D/g, ''))) return 'The password cannot be your member number.';
   return null;
 }
 

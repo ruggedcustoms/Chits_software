@@ -429,7 +429,7 @@
     render();
   };
   // The member app link carries the company, so members never type a company code.
-  const appLink = () => location.origin + '/apps/member.html?co=' + encodeURIComponent(COID);
+  const appLink = () => location.origin + '/login?co=' + encodeURIComponent(store.get(CO_KEY) || COID);
   const localApMsg = window.apMsg, localApList = window.apListText;
   window.apMsg = (pid, pw) => { const l = localApMsg(pid, pw).split('\n'); l.splice(2, 0, 'Open the app: ' + appLink()); return l.join('\n'); };
   window.apListText = (l) => 'Member app: ' + appLink() + '\n' + localApList(l);
@@ -545,7 +545,7 @@
       + '<p class="sub">You signed in with a temporary password. Choose your own to continue.</p><div id="err" class="err" hidden></div>'
       + '<label class="f">New password<input id="ol_n1" type="password" autocomplete="new-password" autofocus></label>'
       + '<label class="f">New password again<input id="ol_n2" type="password" autocomplete="new-password" onkeydown="if(event.key===\'Enter\')cmSetPw()"></label>'
-      + '<p class="muted" style="margin:6px 0 0">At least 10 characters, with letters and numbers.</p>'
+      + '<p class="muted" style="margin:6px 0 0">Staff: 6 digits. The owner: at least 10 characters, with letters and numbers.</p>'
       + '<div class="row" style="margin-top:12px"><button class="btn" id="ol_go" onclick="cmSetPw()" style="width:100%;justify-content:center">Save and continue</button></div>'
       + '<p class="muted" style="margin:12px 0 0"><a href="#" onclick="logout();return false">Sign out</a></p></div></div>';
   }
@@ -1133,12 +1133,19 @@
     SF.loading = false;
     if (ui.page === 'staff') render();
   }
-  function tempPw() {
-    const L = 'abcdefghjkmnpqrstuvwxyz', a = new Uint32Array(10);
-    crypto.getRandomValues(a);
-    return [...a].map((x, i) => (i < 4 ? L[x % L.length] : String(x % 10))).join('');
+  // A temporary password: 6 digits for staff, letters and digits for an owner.
+  function tempPw(owner) {
+    const a = new Uint32Array(10);
+    for (;;) {
+      crypto.getRandomValues(a);
+      if (owner) return [...a].map((x, i) => (i < 4 ? 'abcdefghjkmnpqrstuvwxyz'[x % 23] : String(x % 10))).join('');
+      const p = String(100000 + (a[0] % 900000));
+      if (!/^(\d)\1+$/.test(p) && !'0123456789012345'.includes(p) && !'9876543210987654'.includes(p)) return p;
+    }
   }
-  const signLink = () => location.origin + '/apps/office.html?co=' + encodeURIComponent(store.get(CO_KEY) || (SH.st && SH.st.company.code) || '');
+  const isOwnerRole = (roleId) => { const r = (SF.roles || []).find((x) => x.id === roleId || x.name === roleId); return !!(r && (r.is_system || (r.perms && r.perms.all))); };
+  // The one sign-in page for owner, staff and members of the company.
+  const signLink = () => location.origin + '/login?co=' + encodeURIComponent(store.get(CO_KEY) || (SH.st && SH.st.company.code) || '');
   function pageStaffOnline() {
     if (!SF.list) { sfLoad(); return '<h1>Staff and roles</h1><p class="sub">Loading the logins…</p>'; }
     const roles = SF.roles.filter((r) => r.name !== 'Collection agent');
@@ -1166,7 +1173,7 @@
     const name = $('sf_n').value.trim(), user = $('sf_u').value.trim(), role = $('sf_r').value;
     if (!name) return err('Enter the name.');
     if (!user || /\s/.test(user)) return err('Enter a username without spaces.');
-    const pw = tempPw();
+    const pw = tempPw(isOwnerRole(role));
     try {
       await api('POST', '/users', { name, username: user, password: pw, role_id: role, mobile: $('sf_m').value.trim(), temporary: true });
       SF.give = { title: 'Login for ' + name, user, pw };
@@ -1181,7 +1188,7 @@
   window.cmSfReset = (id) => {
     const u = SF.list.find((x) => x.id === id);
     askConfirm('Make a new temporary password for ' + u.name + '? The old password stops working and they are signed out.', async () => {
-      const pw = tempPw();
+      const pw = tempPw(isOwnerRole(u.role));
       try { await api('PATCH', '/users/' + id, { password: pw }); SF.give = { title: 'New password for ' + u.name, user: u.username, pw }; SF.list = null; render(); } catch (e) { note(e.message, 'bad'); }
     });
   };

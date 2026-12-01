@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* One sign-in page for a company's owner, staff and members (/login?co=<company code>). */
+:root{--brand:#12766b;--ink:#17262a;--mute:#5d6e72;--line:#d5dfe1;--bad:#b42318;--bg2:#0b1f24}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;color:var(--ink);background:linear-gradient(160deg,var(--brand),var(--bg2));display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.card{background:#fff;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.25);width:100%;max-width:400px;padding:26px 24px}
+.logo{text-align:center;margin-bottom:6px}.logo img{max-width:100%;max-height:110px}
+.co{font:800 1.25rem/1.25 "Plus Jakarta Sans",sans-serif;color:var(--brand);text-align:center}
+.word{font:800 1.4rem/1 "Plus Jakarta Sans",sans-serif;color:var(--brand);letter-spacing:.5px}
+h1{font-size:1.35rem;margin:16px 0 4px}
+.sub{color:var(--mute);margin:0 0 12px;font-size:.92rem}
+label{display:block;font-weight:600;font-size:.88rem;margin:12px 0 4px}
+input{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+input:focus{outline:2px solid var(--brand);outline-offset:1px;border-color:transparent}
+.pw{display:flex;gap:6px}.pw input{flex:1}
+.pw button{font:inherit;font-size:.85rem;border:1px solid var(--line);background:#fff;border-radius:8px;padding:0 12px;cursor:pointer;color:var(--mute)}
+.go{margin-top:16px;width:100%;font:700 1rem "Plus Jakarta Sans",sans-serif;padding:12px;border:0;border-radius:8px;background:var(--brand);color:#fff;cursor:pointer}
+.go:disabled{opacity:.6;cursor:progress}
+.err{background:#fdecea;color:var(--bad);border-radius:8px;padding:8px 12px;margin-top:10px;font-weight:600;font-size:.9rem}
+.mute{color:var(--mute);font-size:.85rem;margin:14px 0 0}
+.by{color:var(--mute);font-size:.75rem;margin:12px 0 0;text-align:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="card" id="app"></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
+const q=(()=>{try{return(new URLSearchParams(location.search).get('co')||'').trim()}catch(e){return''}})();
+const CO=q||ls.get('cm-login-co');
+const V={brand:null,step:CO?'login':'code',err:'',busy:false,kind:'',token:'',cur:'',user:''};
+
+async function post(path,body,token){
+ const r=await fetch('/api'+path,{method:'POST',headers:Object.assign({'content-type':'application/json'},token?{authorization:'Bearer '+token}:{}),body:JSON.stringify(body)});
+ let d={};try{d=await r.json()}catch(e){}
+ if(!r.ok)throw new Error(d.error||'Could not sign in ('+r.status+'). Check the internet connection.');
+ return d}
+
+function head(){const b=V.brand;
+ return b?(b.logo?`<div class="logo"><img src="${esc(b.logo)}" alt=""></div>`:'')+`<div class="co">${esc(b.name)}</div>`:'<div class="word">CHIT MASTER PRO</div>'}
+const pwBox=(id,ac,kd)=>`<div class="pw"><input id="${id}" type="password" autocomplete="${ac}" ${kd?`onkeydown="${kd}"`:''}><button type="button" onclick="const e=$('${id}');e.type=e.type==='password'?'text':'password';this.textContent=e.type==='password'?'Show':'Hide'">Show</button></div>`;
+const errBox=()=>V.err?`<div class="err" role="alert">${esc(V.err)}</div>`:'';
+
+function draw(){let h=head();
+ if(V.step==='code')h+=`<h1>Sign in</h1><p class="sub">Enter your company's code. It is in the sign-in link on your company's website.</p>${errBox()}
+  <label for="c">Company code</label><input id="c" autocomplete="organization" onkeydown="if(event.key==='Enter')setCo()">
+  <button class="go" onclick="setCo()">Next</button>`;
+ else if(V.step==='login')h+=`<h1>Sign in</h1><p class="sub">Staff: your username. Members: your member number.</p>${errBox()}
+  <label for="u">Username or member number</label><input id="u" autocomplete="username" value="${esc(V.user||ls.get('cm-login-user'))}" onkeydown="if(event.key==='Enter')$('p').focus()">
+  <label for="p">Password</label>${pwBox('p','current-password',"if(event.key==='Enter')signIn()")}
+  <button class="go" id="go" onclick="signIn()" ${V.busy?'disabled':''}>${V.busy?'Signing in…':'Sign in'}</button>
+  <p class="mute">Forgot your password? Staff: ask the owner. Members: ask the office.</p>`;
+ else h+=`<h1>Choose your own password</h1><p class="sub">You signed in with a temporary password. Choose your own to go on.</p>${errBox()}
+  <label for="n1">New password</label>${pwBox('n1','new-password','')}
+  <label for="n2">New password again</label>${pwBox('n2','new-password',"if(event.key==='Enter')setPw()")}
+  <p class="mute">${V.kind==='staff'?'Staff: 6 digits. The owner: at least 10 characters, with letters and numbers.':'6 digits. Not your member number.'}</p>
+  <button class="go" id="go" onclick="setPw()" ${V.busy?'disabled':''}>${V.busy?'Saving…':'Save and continue'}</button>`;
+ h+='<p class="by">Software by Rugged Customs</p>';
+ $('app').innerHTML=h;
+ const f=V.step==='code'?$('c'):V.step==='login'?($('u').value?$('p'):$('u')):$('n1');if(f)f.focus()}
+
+async function brand(code){try{const r=await fetch('/api/brand?co='+encodeURIComponent(code));if(r.ok){V.brand=await r.json();if(V.brand.color)document.documentElement.style.setProperty('--brand',V.brand.color);document.title='Sign in · '+V.brand.name;return true}}catch(e){}return false}
+
+async function setCo(){const c=$('c').value.trim();if(!c){V.err='Enter the company code.';return draw()}
+ if(!(await brand(c))){V.err='Company code not found. Check the sign-in link on your company\'s website.';return draw()}
+ ls.set('cm-login-co',c);history.replaceState(null,'','?co='+encodeURIComponent(c));V.co=c;V.err='';V.step='login';draw()}
+
+async function signIn(){const u=$('u').value.trim(),p=$('p').value;V.user=u;
+ if(!u||!p){V.err='Enter your username and password.';return draw()}
+ V.busy=true;V.err='';draw();
+ try{const r=await post('/login',{company_code:V.co||CO,username:u,password:p});
+  V.kind=r.kind;V.token=r.token;ls.set('cm-login-user',u);
+  if(r.must_change){V.cur=p;V.step='pw';V.busy=false;return draw()}
+  enter()}
+ catch(e){V.busy=false;V.err=e.message;draw();$('p').value=''}}
+
+async function setPw(){const a=$('n1').value,b=$('n2').value;
+ if(a!==b){V.err='The two passwords do not match.';return draw()}
+ V.busy=true;V.err='';draw();
+ try{await post(V.kind==='staff'?'/auth/password':'/member/password',{current_password:V.cur,new_password:a},V.token);enter()}
+ catch(e){V.busy=false;V.err=e.message;draw()}}
+
+// Hand the session to the office software or the member app, the way their own sign-in pages keep it.
+function enter(){const co=V.co||CO;
+ if(V.kind==='staff'){ls.set('cm-token',V.token);ls.set('cm-company',co);ls.set('cm-token-co',co);ls.set('cm-mode','online');location.replace('/apps/office.html?co='+encodeURIComponent(co))}
+ else{ls.set('cm-member-token',V.token);ls.set('cm-member-co',co);ls.set('cm-member-token-co',co);location.replace('/apps/member.html?co='+encodeURIComponent(co))}}
+
+(async()=>{if(CO){V.co=CO;ls.set('cm-login-co',CO);if(!(await brand(CO))){V.step='code';V.err=q?'Company code not found. Check the sign-in link on your company\'s website.':''}}draw()})();
+draw();
+</script>
+</body>
+</html>
