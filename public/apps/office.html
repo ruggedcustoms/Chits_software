@@ -4961,17 +4961,28 @@ function enqDel(id){const x=S.enq.find(y=>y.id===id);askConfirm('Delete the enqu
 function pagePromo(){S.promos=S.promos||[];const e=ui.pre?S.promos.find(x=>x.id===ui.pre)||{}:{},td0=today(),ph=S.coMobile||S.coPhone||'';
  const st=x=>!x.show?['Hidden','mute']:['Shown','good'];
  return`<h1>Sign-in page cards</h1><p class="sub">Cards such as "₹5 Lakh chit opening shortly: 40 months, ₹12,500 monthly subscription", shown on the company's sign-in page to everyone who opens the link, with Call and WhatsApp buttons. ${ph?'They call or WhatsApp <b>'+esc(ph)+'</b> (the mobile number in Settings).':'<b class="bad">Enter the company\'s mobile number in Settings › Company details, for the Call and WhatsApp buttons.</b>'}</p>
- <div class="card"><h2 style="margin-top:0">${e.id?'Edit card':'New card'}</h2><div id="err" class="err" hidden></div><div class="fg">
- <label class="f">Chit value (₹) *<input type="number" id="pr_a" value="${e.amount||''}" placeholder="e.g. 500000"></label>
- <label class="f">No. of months *<input type="number" id="pr_n" value="${e.n||''}" placeholder="e.g. 40"></label>
- <label class="f">Monthly subscription (₹) *<input type="number" id="pr_i" value="${e.inst||''}" placeholder="e.g. 12500"></label></div>
- <label style="display:flex;gap:8px;align-items:center;margin:4px 0 12px"><input type="checkbox" id="pr_s" ${e.id&&!e.show?'':'checked'} style="width:auto"> Show on the sign-in page</label>
- <div class="row"><button class="btn" onclick="promoSave()">${e.id?'Save changes':'Add card'}</button>${e.id?'<button class="btn g" onclick="ui.pre=\'\';render()">Cancel</button>':''}</div></div>
+ <div class="card"><h2 style="margin-top:0">${e.id?'Edit card':'New cards'}</h2><div id="err" class="err" hidden></div>
+ <div id="pr_rows">${promoRow(e,!e.id)}</div>
+ ${e.id?'':'<button class="btn g sm" style="margin:6px 0 6px" onclick="promoAddRow()">+ Add another group</button>'}
+ <label style="display:flex;gap:8px;align-items:center;margin:8px 0 12px"><input type="checkbox" id="pr_s" ${e.id&&!e.show?'':'checked'} style="width:auto"> Show on the sign-in page</label>
+ <div class="row"><button class="btn" onclick="promoSave()">${e.id?'Save changes':'Save cards'}</button>${e.id?'<button class="btn g" onclick="ui.pre=\'\';render()">Cancel</button>':''}</div></div>
  <div class="card">${S.promos.length?tbl(['Chit value','No. of months','Monthly subscription','On the sign-in page','Added by',''],S.promos.map(x=>{const s2=st(x);return`<tr>${td(inr(x.amount),1)}${td(x.n||'',1)}${td(x.inst?inr(x.inst):'',1)}${td(pill(s2[0],s2[1]))}${td(esc(x.by||''))}${td(`<button class="btn g sm" onclick="promoShow('${x.id}')">${x.show?'Hide':'Show'}</button> <button class="btn g sm" onclick="ui.pre='${x.id}';render();scrollTo(0,0)">Edit</button> <button class="btn d sm" onclick="promoDel('${x.id}')">Delete</button>`)}</tr>`})):'<div class="empty">No cards yet. Add one above.</div>'}</div>`}
-function promoSave(){const a=num($('pr_a').value),n=Math.round(num($('pr_n').value)),i=num($('pr_i').value);if(!(a>0))return err('Enter the chit value.');if(!(n>0))return err('Enter the number of months.');if(!(i>0))return err('Enter the monthly subscription.');S.promos=S.promos||[];
- const o={amount:a,n,inst:i,show:$('pr_s').checked};
- if(ui.pre){Object.assign(S.promos.find(x=>x.id===ui.pre),o);ui.pre=''}else S.promos.push(Object.assign({id:uid(),date:today(),by:ST.user?ST.user.name:''},o));
- log('Sign-in page card saved: '+inr(a)+' chit, '+n+' months, '+inr(i)+' a month');save();note('Saved. The sign-in page shows it within a minute.');render()}
+/* one group's row on the form: chit value, months, monthly subscription (with a remove button when adding several) */
+function promoRow(e,rm){e=e||{};return`<div class="pr-row" style="display:flex;flex-wrap:wrap;gap:0 12px;align-items:flex-end;max-width:900px;margin-bottom:8px">
+ <label class="f" style="flex:1 1 170px">Chit value (₹) *<input type="number" class="pr-a" value="${e.amount||''}" placeholder="e.g. 500000"></label>
+ <label class="f" style="flex:1 1 170px">No. of months *<input type="number" class="pr-n" value="${e.n||''}" placeholder="e.g. 40"></label>
+ <label class="f" style="flex:1 1 170px">Monthly subscription (₹) *<input type="number" class="pr-i" value="${e.inst||''}" placeholder="e.g. 12500"></label>
+ ${rm?'<button class="btn g sm" title="Remove this group" onclick="const r=this.closest(\'.pr-row\'),L=document.querySelectorAll(\'.pr-row\');if(L.length>1)r.remove();else r.querySelectorAll(\'input\').forEach(i=>i.value=\'\')" style="flex:none;width:40px;margin-bottom:10px">✕</button>':''}</div>`}
+function promoAddRow(){const w=$('pr_rows');w.insertAdjacentHTML('beforeend',promoRow({},true));const L=w.querySelectorAll('.pr-a');L[L.length-1].focus()}
+function promoSave(){S.promos=S.promos||[];const show=$('pr_s').checked,rows=[...document.querySelectorAll('.pr-row')],out=[];
+ for(let k=0;k<rows.length;k++){const r=rows[k],a=num(r.querySelector('.pr-a').value),n=Math.round(num(r.querySelector('.pr-n').value)),i=num(r.querySelector('.pr-i').value),w=rows.length>1?' (group '+(k+1)+')':'';
+  if(!a&&!n&&!i)continue;
+  if(!(a>0))return err('Enter the chit value'+w+'.');if(!(n>0))return err('Enter the number of months'+w+'.');if(!(i>0))return err('Enter the monthly subscription'+w+'.');
+  out.push({amount:a,n,inst:i,show})}
+ if(!out.length)return err('Enter the chit value, number of months and monthly subscription.');
+ if(ui.pre){Object.assign(S.promos.find(x=>x.id===ui.pre),out[0]);ui.pre=''}else out.forEach(o=>S.promos.push(Object.assign({id:uid(),date:today(),by:ST.user?ST.user.name:''},o)));
+ out.forEach(o=>log('Sign-in page card saved: '+inr(o.amount)+' chit, '+o.n+' months, '+inr(o.inst)+' a month'));
+ save();note((out.length>1?out.length+' cards saved.':'Saved.')+' The sign-in page shows '+(out.length>1?'them':'it')+' within a minute.');render()}
 function promoShow(id){const x=S.promos.find(y=>y.id===id);x.show=!x.show;save();render()}
 function promoDel(id){const x=S.promos.find(y=>y.id===id);askConfirm('Delete the '+inr(x.amount)+' card from the sign-in page?',()=>{S.promos=S.promos.filter(y=>y.id!==id);log('Sign-in page card deleted: '+inr(x.amount));save();render()})}
 /* ===== Agent commission payment with TDS ===== */
