@@ -3,36 +3,106 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12766b">
 <title>Sign in</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* One sign-in page for a company's owner, staff and members (/login?co=<company code>). */
-:root{--brand:#12766b;--ink:#17262a;--mute:#5d6e72;--line:#d5dfe1;--bad:#b42318;--bg2:#0b1f24}
+/* One sign-in page for a company's owner, staff and members (/login?co=<company code>).
+   Coloured with the company's own branding (console: brand colour, accent, logo, website). */
+:root{--brand:#12766b;--accent:#f2a33a;--on:#fff;--ink:#17262a;--mute:#5d6e72;--line:#d5dfe1;--bad:#b42318;--card:#fff;--field:#f6f8f9;
+ --deep:color-mix(in srgb,var(--brand) 62%,#000);--soft:color-mix(in srgb,var(--brand) 10%,#fff);--glow:color-mix(in srgb,var(--accent) 55%,transparent)}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;color:var(--ink);background:linear-gradient(160deg,var(--brand),var(--bg2));display:flex;align-items:center;justify-content:center;padding:24px 16px}
-.card{background:#fff;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.25);width:100%;max-width:400px;padding:26px 24px}
-.logo{text-align:center;margin-bottom:6px}.logo img{max-width:100%;max-height:110px}
-.co{font:800 1.25rem/1.25 "Plus Jakarta Sans",sans-serif;color:var(--brand);text-align:center}
-.word{font:800 1.4rem/1 "Plus Jakarta Sans",sans-serif;color:var(--brand);letter-spacing:.5px}
-h1{font-size:1.35rem;margin:16px 0 4px}
-.sub{color:var(--mute);margin:0 0 12px;font-size:.92rem}
-label{display:block;font-weight:600;font-size:.88rem;margin:12px 0 4px}
-input{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
-input:focus{outline:2px solid var(--brand);outline-offset:1px;border-color:transparent}
-.pw{display:flex;gap:6px}.pw input{flex:1}
-.pw button{font:inherit;font-size:.85rem;border:1px solid var(--line);background:#fff;border-radius:8px;padding:0 12px;cursor:pointer;color:var(--mute)}
-.go{margin-top:16px;width:100%;font:700 1rem "Plus Jakarta Sans",sans-serif;padding:12px;border:0;border-radius:8px;background:var(--brand);color:#fff;cursor:pointer}
-.go:disabled{opacity:.6;cursor:progress}
-.err{background:#fdecea;color:var(--bad);border-radius:8px;padding:8px 12px;margin-top:10px;font-weight:600;font-size:.9rem}
-.mute{color:var(--mute);font-size:.85rem;margin:14px 0 0}
-.rem{display:flex;gap:8px;align-items:center;font-weight:400;font-size:.9rem;margin:12px 0 0;cursor:pointer}.rem input{width:auto;margin:0}
-.by{color:var(--mute);font-size:.75rem;margin:12px 0 0;text-align:center}
+html,body{margin:0;min-height:100%}
+body{font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;color:var(--ink);background:var(--deep);min-height:100vh;min-height:100dvh}
 [hidden]{display:none!important}
+.wrap{min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:1.1fr 1fr}
+
+/* Brand stage: brand gradient, slow sun rays in the accent colour, soft floating lights */
+.stage{position:relative;overflow:hidden;color:var(--on);padding:48px 56px;display:flex;flex-direction:column;justify-content:center;
+ background:radial-gradient(120% 90% at 0% 100%,color-mix(in srgb,var(--accent) 38%,var(--brand)) 0%,var(--brand) 45%,var(--deep) 100%)}
+.rays{position:absolute;left:-30%;bottom:-55%;width:130%;aspect-ratio:1;border-radius:50%;opacity:.18;
+ background:repeating-conic-gradient(from 0deg,var(--accent) 0deg 7deg,transparent 7deg 18deg);
+ -webkit-mask:radial-gradient(circle,transparent 0 16%,#000 17% 62%,transparent 70%);mask:radial-gradient(circle,transparent 0 16%,#000 17% 62%,transparent 70%);
+ animation:spin 90s linear infinite}
+.orb{position:absolute;border-radius:50%;filter:blur(40px);opacity:.55;animation:float 14s ease-in-out infinite}
+.orb.a{width:280px;height:280px;background:var(--accent);top:-80px;right:-60px;opacity:.35}
+.orb.b{width:200px;height:200px;background:color-mix(in srgb,var(--brand) 40%,#fff);bottom:12%;right:18%;opacity:.25;animation-delay:-5s}
+.orb.c{width:140px;height:140px;background:var(--accent);top:40%;left:-40px;opacity:.25;animation-delay:-9s}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes float{0%,100%{transform:translate(0,0)}50%{transform:translate(18px,-22px)}}
+.stage>*:not(.rays):not(.orb){position:relative}
+.plate{display:inline-flex;align-items:center;justify-content:center;background:#fff;border-radius:22px;padding:16px 22px;box-shadow:0 18px 50px rgba(0,0,0,.28),0 0 0 6px color-mix(in srgb,#fff 14%,transparent);max-width:300px;animation:rise .7s ease both}
+.plate img{display:block;max-width:100%;max-height:130px}
+.word{font:800 1.6rem/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.5px;color:var(--brand)}
+.hello{margin:34px 0 4px;font-weight:600;font-size:1rem;color:var(--accent);letter-spacing:.3px;animation:rise .7s .1s ease both}
+.hello::before{content:"";display:inline-block;width:26px;height:3px;border-radius:2px;background:var(--accent);vertical-align:middle;margin-right:10px}
+.coname{font:800 clamp(1.7rem,3vw,2.5rem)/1.15 "Plus Jakarta Sans",sans-serif;margin:0 0 10px;animation:rise .7s .15s ease both}
+.lead{max-width:30em;opacity:.88;margin:0 0 26px;animation:rise .7s .2s ease both}
+.pts{list-style:none;margin:0 0 28px;padding:0;display:grid;gap:12px;animation:rise .7s .25s ease both}
+.pts li{display:flex;gap:12px;align-items:center;font-weight:600}
+.pts .ic{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,#fff 13%,transparent);border:1px solid color-mix(in srgb,#fff 22%,transparent);color:var(--accent)}
+.pts svg{width:20px;height:20px}
+.web{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;color:var(--on);text-decoration:none;font-weight:600;font-size:.9rem;padding:9px 16px;border-radius:999px;border:1px solid color-mix(in srgb,#fff 35%,transparent);background:color-mix(in srgb,#fff 8%,transparent);transition:background .2s;animation:rise .7s .3s ease both}
+.web:hover{background:color-mix(in srgb,#fff 18%,transparent)}
+.web svg{width:16px;height:16px}
+
+/* Sign-in side */
+.side{background:linear-gradient(180deg,var(--soft),#fff 60%);display:flex;align-items:center;justify-content:center;padding:40px 24px}
+.card{background:var(--card);border-radius:20px;width:100%;max-width:420px;padding:30px 28px 22px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 20px 50px color-mix(in srgb,var(--brand) 18%,transparent);border-top:5px solid var(--accent);animation:rise .6s .1s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+h1{font-size:1.5rem;margin:0 0 2px;color:var(--ink)}
+.sub{color:var(--mute);margin:0 0 16px;font-size:.92rem}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--field);border-radius:12px;padding:4px;margin-bottom:6px}
+.who button{font:600 .9rem "Plus Jakarta Sans",sans-serif;border:0;background:transparent;color:var(--mute);border-radius:9px;padding:9px 6px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:background .2s,color .2s}
+.who button svg{width:17px;height:17px}
+.who button[aria-pressed="true"]{background:#fff;color:var(--brand);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+label{display:block;font-weight:600;font-size:.86rem;margin:14px 0 6px}
+.fld{position:relative}
+.fld>svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--mute);pointer-events:none}
+input{width:100%;font:inherit;padding:12px 12px 12px 40px;border:1.5px solid var(--line);border-radius:11px;background:var(--field);transition:border-color .2s,background .2s,box-shadow .2s}
+input:focus{outline:none;border-color:var(--brand);background:#fff;box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 16%,transparent)}
+#c{padding-left:40px}
+.pw{display:flex;gap:6px}.pw .fld{flex:1}
+.pw>button{font:600 .82rem "Plus Jakarta Sans",sans-serif;border:1.5px solid var(--line);background:#fff;border-radius:11px;padding:0 13px;cursor:pointer;color:var(--mute)}
+.pw>button:hover{color:var(--brand);border-color:var(--brand)}
+.go{margin-top:18px;width:100%;font:700 1rem "Plus Jakarta Sans",sans-serif;padding:13px;border:0;border-radius:11px;cursor:pointer;color:var(--on);
+ background:linear-gradient(135deg,var(--brand),var(--deep));box-shadow:0 8px 20px color-mix(in srgb,var(--brand) 35%,transparent),inset 0 -3px 0 var(--accent);transition:transform .15s,box-shadow .15s;display:flex;align-items:center;justify-content:center;gap:8px}
+.go:hover{transform:translateY(-1px);box-shadow:0 12px 26px color-mix(in srgb,var(--brand) 42%,transparent),inset 0 -3px 0 var(--accent)}
+.go:active{transform:none}
+.go:disabled{opacity:.7;cursor:progress;transform:none}
+.go svg{width:18px;height:18px}
+.spin{width:16px;height:16px;border-radius:50%;border:2.5px solid color-mix(in srgb,var(--on) 35%,transparent);border-top-color:var(--on);animation:spin .8s linear infinite}
+.err{background:#fdecea;color:var(--bad);border-radius:10px;padding:9px 12px;margin-top:10px;font-weight:600;font-size:.9rem;border-left:4px solid var(--bad);animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.mute{color:var(--mute);font-size:.84rem;margin:12px 0 0}
+.rem{display:flex;gap:9px;align-items:center;font-weight:500;font-size:.9rem;margin:14px 0 0;cursor:pointer}
+.rem input{width:18px;height:18px;margin:0;padding:0;accent-color:var(--brand)}
+.help{display:flex;gap:8px;align-items:flex-start;background:var(--soft);border-radius:10px;padding:9px 12px;margin-top:14px;font-size:.84rem;color:var(--mute)}
+.help svg{flex:none;width:16px;height:16px;margin-top:2px;color:var(--brand)}
+.by{color:var(--mute);font-size:.75rem;margin:18px 0 0;text-align:center}
+.by b{color:var(--brand)}
+
+/* Phones and small tablets: the brand stage becomes a header, the card overlaps it */
+@media (max-width:880px){
+ .wrap{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+ .stage{padding:28px 20px 76px;align-items:center;text-align:center}
+ .rays{left:-60%;bottom:-120%;width:220%}
+ .plate{max-width:220px;padding:12px 16px;border-radius:18px}.plate img{max-height:90px}
+ .hello{margin:18px 0 2px}.hello::before{display:none}
+ .coname{font-size:1.45rem;margin:0}
+ .lead,.pts,.web{display:none}
+ .side{background:#fff;align-items:flex-start;padding:0 16px 28px}
+ .card{margin-top:-56px;padding:24px 20px 18px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<main class="card" id="app"></main>
+<div class="wrap">
+ <section class="stage" id="stage" aria-label="Company"><div class="rays"></div><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div><div id="brandbox"></div></section>
+ <section class="side"><main class="card" id="app"></main></section>
+</div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -40,7 +110,20 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 const q=(()=>{try{return(new URLSearchParams(location.search).get('co')||'').trim()}catch(e){return''}})();
 const CO=q||ls.get('cm-login-co');
-const V={remember:ls.get('cm-login-remember')!=='0',pw:'',brand:null,step:CO?'login':'code',err:'',busy:false,kind:'',token:'',cur:'',user:''};
+const V={remember:ls.get('cm-login-remember')!=='0',pw:'',brand:null,step:CO?'login':'code',err:'',busy:false,kind:'',token:'',cur:'',user:'',who:ls.get('cm-login-who')==='member'?'member':'staff'};
+
+/* small line icons */
+const I={user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
+ staff:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>',
+ member:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.5c2.5 0 4.5 1.5 4.5 4"/></svg>',
+ lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+ co:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>',
+ arrow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+ info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+ rc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
+ gavel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 13-7.5 7.5a2.1 2.1 0 0 1-3-3L11 10"/><path d="m16 16 6-6M8 8l6-6M9 7l8 8M21 11l-8-8"/></svg>',
+ shield:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>',
+ globe:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>'};
 
 async function post(path,body,token){
  const r=await fetch('/api'+path,{method:'POST',headers:Object.assign({'content-type':'application/json'},token?{authorization:'Bearer '+token}:{}),body:JSON.stringify(body)});
@@ -48,44 +131,60 @@ async function post(path,body,token){
  if(!r.ok)throw new Error(d.error||'Could not sign in ('+r.status+'). Check the internet connection.');
  return d}
 
-function head(){const b=V.brand;
- return b?(b.logo?`<div class="logo"><img src="${esc(b.logo)}" alt=""></div>`:'')+`<div class="co">${esc(b.name)}</div>`:'<div class="word">CHIT MASTER PRO</div>'}
-const pwBox=(id,ac,kd)=>`<div class="pw"><input id="${id}" name="${id==='p'?'password':id}" type="password" autocomplete="${ac}" ${kd?`onkeydown="${kd}"`:''}><button type="button" onclick="const e=$('${id}');e.type=e.type==='password'?'text':'password';this.textContent=e.type==='password'?'Show':'Hide'">Show</button></div>`;
+const hello=()=>{const h=new Date().getHours();return h<12?'Good morning':h<17?'Good afternoon':'Good evening'};
+/* white or dark text on the brand colour, whichever reads better */
+function onColor(hex){const m=/^#?([0-9a-f]{6})$/i.exec(hex||'');if(!m)return'#fff';const n=parseInt(m[1],16),c=[n>>16,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)}),L=.2126*c[0]+.7152*c[1]+.0722*c[2];return L>.4?'#17262a':'#fff'}
+
+function stage(){const b=V.brand,name=b?b.name:'Chit Master Pro',web=b&&b.website?String(b.website):'';
+ const webOk=/^https?:\/\//i.test(web),webTxt=web.replace(/^https?:\/\//i,'').replace(/\/$/,'');
+ $('brandbox').innerHTML=`<div class="plate">${b&&b.logo?`<img src="${esc(b.logo)}" alt="${esc(name)}">`:`<span class="word">${b?esc(name):'CHIT MASTER PRO'}</span>`}</div>
+ <p class="hello">${hello()}</p><h2 class="coname">${b?'Welcome to '+esc(name):'Welcome'}</h2>
+ <p class="lead">Staff and members sign in here, from the office or from your phone.</p>
+ <ul class="pts"><li><span class="ic">${I.rc}</span>Installments, receipts and statements</li><li><span class="ic">${I.gavel}</span>Auctions, dividends and prize money</li><li><span class="ic">${I.shield}</span>Your own 6-digit password</li></ul>
+ ${webOk?`<a class="web" href="${esc(web)}" target="_blank" rel="noopener">${I.globe}${esc(webTxt)}</a>`:''}`}
+
+const fld=(icon,inner)=>`<div class="fld">${icon}${inner}</div>`;
+const pwBox=(id,ac,num)=>`<div class="pw">${fld(I.lock,`<input id="${id}" name="${id==='p'?'password':id}" type="password" autocomplete="${ac}" ${num?'inputmode="numeric"':''}>`)}<button type="button" onclick="const e=$('${id}');e.type=e.type==='password'?'text':'password';this.textContent=e.type==='password'?'Show':'Hide'">Show</button></div>`;
 const errBox=()=>V.err?`<div class="err" role="alert">${esc(V.err)}</div>`:'';
+const goBtn=(t,busy)=>`<button class="go" id="go" type="submit" ${busy?'disabled':''}>${busy?'<span class="spin"></span>'+t[1]:t[0]+I.arrow}</button>`;
+function setWho(w){V.who=w;ls.set('cm-login-who',w);const u=$('u');V.user=u?u.value:V.user;draw()}
 
-function draw(){let h=head();
- if(V.step==='code')h+=`<h1>Sign in</h1><p class="sub">Enter your company's code. It is in the sign-in link on your company's website.</p>${errBox()}
-  <label for="c">Company code</label><input id="c" autocomplete="organization" onkeydown="if(event.key==='Enter')setCo()">
-  <button class="go" onclick="setCo()">Next</button>`;
- else if(V.step==='login')h+=`<h1>Sign in</h1><p class="sub">Staff: your username. Members: your member number.</p>${errBox()}
+function draw(){let h='';const mem=V.who==='member';
+ if(V.step==='code')h=`<h1>Sign in</h1><p class="sub">Enter your company's code. It is in the sign-in link on your company's website.</p>${errBox()}
+  <label for="c">Company code</label>${fld(I.co,`<input id="c" autocomplete="organization" onkeydown="if(event.key==='Enter')setCo()">`)}
+  <button class="go" onclick="setCo()">Next${I.arrow}</button>`;
+ else if(V.step==='login')h=`<h1>Sign in</h1><p class="sub">Welcome back. Choose who you are and sign in.</p>
+  <div class="who" role="group" aria-label="I am"><button type="button" aria-pressed="${!mem}" onclick="setWho('staff')">${I.staff}Office staff</button><button type="button" aria-pressed="${mem}" onclick="setWho('member')">${I.member}Member</button></div>${errBox()}
   <form id="lf" method="post" action="#" onsubmit="event.preventDefault();signIn()">
-  <label for="u">Username or member number</label><input id="u" name="username" autocomplete="username" value="${esc(V.user||(V.remember?ls.get('cm-login-user'):''))}">
-  <label for="p">Password</label>${pwBox('p','current-password','')}
-  <label class="rem"><input type="checkbox" id="rem" ${V.remember?'checked':''} onchange="V.remember=this.checked"> Remember my username and password on this device</label>
-  <button class="go" id="go" type="submit" ${V.busy?'disabled':''}>${V.busy?'Signing in…':'Sign in'}</button></form>
-  <p class="mute">Use "Remember" only on your own phone or office computer, not a shared one.</p>
-  <p class="mute">Forgot your password? Staff: ask the owner. Members: ask the office.</p>`;
- else h+=`<h1>Choose your own password</h1><p class="sub">You signed in with a temporary password. Choose your own to go on.</p>${errBox()}
+  <label for="u">${mem?'Member number':'Username'}</label>${fld(I.user,`<input id="u" name="username" autocomplete="username" placeholder="${mem?'e.g. M00043':'Your username'}" value="${esc(V.user||(V.remember?ls.get('cm-login-user'):''))}">`)}
+  <label for="p">Password</label>${pwBox('p','current-password',mem)}
+  <label class="rem"><input type="checkbox" id="rem" ${V.remember?'checked':''} onchange="V.remember=this.checked"> Remember me on this device</label>
+  ${goBtn(['Sign in','Signing in…'],V.busy)}</form>
+  <div class="help">${I.info}<span>${mem?'Forgot your password? Ask the office for a new one.':'Forgot your password? Ask the owner.'} Use "Remember me" only on your own phone or office computer.</span></div>`;
+ else h=`<h1>Choose your own password</h1><p class="sub">You signed in with a temporary password. Choose your own to go on.</p>${errBox()}
   <form id="pf" method="post" action="#" onsubmit="event.preventDefault();setPw()"><input type="text" name="username" autocomplete="username" value="${esc(V.user)}" hidden>
-  <label for="n1">New password</label>${pwBox('n1','new-password','')}
-  <label for="n2">New password again</label>${pwBox('n2','new-password','')}
+  <label for="n1">New password</label>${pwBox('n1','new-password',V.kind!=='staff')}
+  <label for="n2">New password again</label>${pwBox('n2','new-password',V.kind!=='staff')}
   <p class="mute">${V.kind==='staff'?'Staff: 6 digits. The owner: at least 10 characters, with letters and numbers.':'6 digits. Not your member number.'}</p>
-  <button class="go" id="go" type="submit" ${V.busy?'disabled':''}>${V.busy?'Saving…':'Save and continue'}</button></form>`;
- h+='<p class="by">Software by Rugged Customs</p>';
+  ${goBtn(['Save and continue','Saving…'],V.busy)}</form>`;
+ h+='<p class="by">Software by <b>Rugged Customs</b></p>';
  $('app').innerHTML=h;
- const f=V.step==='code'?$('c'):V.step==='login'?($('u').value?$('p'):$('u')):$('n1');if(f)f.focus()}
+ const f=V.step==='code'?$('c'):V.step==='login'?($('u').value?$('p'):$('u')):$('n1');if(f&&!V.busy)f.focus()}
 
-async function brand(code){try{const r=await fetch('/api/brand?co='+encodeURIComponent(code));if(r.ok){V.brand=await r.json();if(V.brand.color)document.documentElement.style.setProperty('--brand',V.brand.color);document.title='Sign in · '+V.brand.name;return true}}catch(e){}return false}
+async function brand(code){try{const r=await fetch('/api/brand?co='+encodeURIComponent(code));if(r.ok){V.brand=await r.json();const st=document.documentElement.style;
+  if(V.brand.color){st.setProperty('--brand',V.brand.color);st.setProperty('--on',onColor(V.brand.color));const m=document.querySelector('meta[name=theme-color]');if(m)m.content=V.brand.color}
+  if(V.brand.accent)st.setProperty('--accent',V.brand.accent);
+  document.title='Sign in · '+V.brand.name;stage();return true}}catch(e){}return false}
 
 async function setCo(){const c=$('c').value.trim();if(!c){V.err='Enter the company code.';return draw()}
  if(!(await brand(c))){V.err='Company code not found. Check the sign-in link on your company\'s website.';return draw()}
  ls.set('cm-login-co',c);history.replaceState(null,'','?co='+encodeURIComponent(c));V.co=c;V.err='';V.step='login';draw()}
 
 async function signIn(){const u=$('u').value.trim(),p=$('p').value;V.user=u;V.pw=p;V.remember=$('rem').checked;ls.set('cm-login-remember',V.remember?'1':'0');
- if(!u||!p){V.err='Enter your username and password.';return draw()}
+ if(!u||!p){V.err=V.who==='member'?'Enter your member number and password.':'Enter your username and password.';return draw()}
  V.busy=true;V.err='';draw();
  try{const r=await post('/login',{company_code:V.co||CO,username:u,password:p});
-  V.kind=r.kind;V.token=r.token;ls.set('cm-login-user',V.remember?u:'');
+  V.kind=r.kind;V.token=r.token;ls.set('cm-login-user',V.remember?u:'');ls.set('cm-login-who',r.kind==='staff'?'staff':'member');
   if(r.must_change){V.cur=p;V.step='pw';V.busy=false;return draw()}
   enter()}
  catch(e){V.busy=false;V.err=e.message;draw();$('p').value=''}}
@@ -103,6 +202,7 @@ async function enter(){const co=V.co||CO;
  if(V.kind==='staff'){ls.set('cm-token',V.token);ls.set('cm-company',co);ls.set('cm-token-co',co);ls.set('cm-mode','online');location.replace('/apps/office.html?co='+encodeURIComponent(co))}
  else{ls.set('cm-member-token',V.token);ls.set('cm-member-co',co);ls.set('cm-member-token-co',co);location.replace('/apps/member.html?co='+encodeURIComponent(co))}}
 
+stage();
 (async()=>{if(CO){V.co=CO;ls.set('cm-login-co',CO);if(!(await brand(CO))){V.step='code';V.err=q?'Company code not found. Check the sign-in link on your company\'s website.':''}}draw()})();
 draw();
 </script>
