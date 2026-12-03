@@ -228,6 +228,8 @@ function draw(){let h='';const mem=V.who==='member';
   ${goBtn(['Save and continue','Saving…'],V.busy)}</form>`;
  h+='<p class="by">Software by <b>Rugged Customs</b></p>';
  $('app').innerHTML=h;
+ // while signing in, keep the typed password in the boxes, so Safari and Firefox see it and offer to save it
+ if(V.busy&&V.step==='login'&&$('p'))$('p').value=V.pw||'';if(V.busy&&V.step==='pw'&&$('n1')){$('n1').value=V.np||'';$('n2').value=V.np||''}
  const f=V.step==='code'?$('c'):V.step==='login'?($('u').value?$('p'):$('u')):$('n1');if(f&&!V.busy)f.focus()}
 
 async function brand(code){try{const r=await fetch('/api/brand?co='+encodeURIComponent(code));if(r.ok){V.brand=await r.json();const st=document.documentElement.style;
@@ -248,16 +250,17 @@ async function signIn(){const u=$('u').value.trim(),p=$('p').value;V.user=u;V.pw
   enter()}
  catch(e){V.busy=false;V.err=e.message;draw();$('p').value=''}}
 
-async function setPw(){const a=$('n1').value,b=$('n2').value;
+async function setPw(){const a=$('n1').value,b=$('n2').value;V.np=a;
  if(a!==b){V.err='The two passwords do not match.';return draw()}
  V.busy=true;V.err='';draw();
  try{await post(V.kind==='staff'?'/auth/password':'/member/password',{current_password:V.cur,new_password:a},V.token);V.pw=a;enter()}
  catch(e){V.busy=false;V.err=e.message;draw()}}
 
 // Hand the session to the office software or the member app, the way their own sign-in pages keep it.
-// With "Remember" ticked, the browser is asked to save the username and password (Chrome, Edge and Android offer "Save password").
+// The browser is asked to save the username and password; it asks the person first ("Save password?" in Chrome, Edge and Android;
+// Safari and Firefox offer it from the filled form). "Remember me" only keeps the username in the box.
 async function enter(){const co=V.co||CO;
- if(V.remember&&window.PasswordCredential&&navigator.credentials){try{await Promise.race([navigator.credentials.store(new PasswordCredential({id:V.user,password:V.pw,name:V.user})),new Promise(r=>setTimeout(r,8000))])}catch(e){}}
+ if(window.PasswordCredential&&navigator.credentials){try{await Promise.race([navigator.credentials.store(new PasswordCredential({id:V.user,password:V.pw,name:V.user})),new Promise(r=>setTimeout(r,8000))])}catch(e){}}
  if(V.kind==='staff'){ls.set('cm-token',V.token);ls.set('cm-company',co);ls.set('cm-token-co',co);ls.set('cm-mode','online');location.replace('/apps/office.html?co='+encodeURIComponent(co))}
  else{ls.set('cm-member-token',V.token);ls.set('cm-member-co',co);ls.set('cm-member-token-co',co);location.replace('/apps/member.html?co='+encodeURIComponent(co))}}
 
