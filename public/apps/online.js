@@ -1084,6 +1084,21 @@
     }
     return out.length;
   }
+  // "Chits opening shortly" cards for the company's sign-in page, typed in on the Sign-in page cards page (S.promos):
+  // chit value, number of months, monthly subscription.
+  const OG = { h: null };
+  function openGroupList() {
+    return (S.promos || []).filter((x) => x.show && num(x.amount) > 0).sort((a, b) => num(a.amount) - num(b.amount)).slice(0, 30)
+      .map((x) => ({ amount: num(x.amount), n: num(x.n), inst: num(x.inst) }));
+  }
+  async function ogPublish() {
+    if (!SH.on || !SH.canEdit) return;
+    const body = { phone: S.coMobile || S.coPhone || '', groups: openGroupList() };
+    const h = fnv(JSON.stringify(body));
+    if (h === OG.h) return;
+    await api('POST', '/open-groups', Object.assign({ h }, body));
+    OG.h = h;
+  }
   // After saves (and once when the page opens, so dates move on each day), quietly bring the members' pages up to date.
   function mvSoon(ms) {
     clearTimeout(MV.timer);
@@ -1091,6 +1106,7 @@
       if (MV.busy) { MV.again = true; return; }
       MV.busy = true;
       try { await mvPublish(); } catch (e) { console.warn('Member app pages not sent', e); }
+      try { await ogPublish(); } catch (e) { console.warn('New groups for the sign-in page not sent', e); }
       MV.busy = false;
       if (MV.again) { MV.again = false; mvSoon(2000); }
     }, ms == null ? 5000 : ms);

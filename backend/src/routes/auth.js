@@ -45,10 +45,16 @@ export async function companyIdFrom(db, b) {
 async function brand({ env, query }) {
   const co = (query.get('co') || '').trim();
   if (!co) throw bad('Give the company code.');
-  const row = await env.DB.prepare('SELECT id, code, name, brand_json FROM companies WHERE code = ? OR id = ?').bind(co.toLowerCase(), co).first();
+  const row = await env.DB.prepare("SELECT id, code, name, phone, brand_json, json_extract(settings_json, '$.openGroups') AS og FROM companies WHERE code = ? OR id = ?").bind(co.toLowerCase(), co).first();
   if (!row) throw notFound('Company');
   const b = JSON.parse(row.brand_json || '{}');
-  return json({ code: row.code || row.id, name: b.display_name || row.name, logo: b.logo || null, color: b.color || null, accent: b.accent || null, website: b.website || null });
+  // "chits opening shortly" cards, as the office software last sent them; a card goes once its opening date has passed (India time)
+  let og = null;
+  try { og = row.og ? JSON.parse(row.og) : null; } catch { og = null; }
+  const today = new Date(Date.now() + 330 * 6e4).toISOString().slice(0, 10);
+  const groups = og && Array.isArray(og.groups) ? og.groups.filter((g) => !g.start || g.start >= today) : [];
+  return json({ code: row.code || row.id, name: b.display_name || row.name, logo: b.logo || null, color: b.color || null, accent: b.accent || null, website: b.website || null,
+    phone: (og && og.phone) || row.phone || null, groups });
 }
 
 async function signIn({ request, env }) {

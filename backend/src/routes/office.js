@@ -3,7 +3,7 @@
 // as the gzip bytes the browser sends, and changes as the JSON text it sends. That keeps every request
 // light, however large the company's data grows.
 
-import { HttpError, bad, conflict, forbidden, json, nowIso } from '../lib/http.js';
+import { HttpError, bad, conflict, forbidden, json, nowIso, readBody } from '../lib/http.js';
 import { ownTicketsOnly, requirePerm } from '../lib/auth.js';
 import { auditStatement } from '../lib/books.js';
 import { licenceMessage } from '../lib/licence.js';
@@ -177,10 +177,29 @@ async function prune(db, c) {
   ]);
 }
 
+// "Chits opening shortly" cards for the company's sign-in page (shown to anyone who opens it, through /api/brand).
+// Typed in by the owner or staff in the office software, which sends them when they change: { h, phone, groups: [...] }.
+const day = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+const amt = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 && n < 1e10 ? Math.round(n * 100) / 100 : 0; };
+async function openGroups({ request, env, ctx }) {
+  if (!canEdit(ctx)) throw forbidden('Your role can only look at the data.');
+  const b = await readBody(request);
+  const list = Array.isArray(b.groups) ? b.groups : [];
+  if (list.length > 30) throw bad('Send at most 30 cards.');
+  const groups = list.map((g) => ({
+    amount: amt(g.amount), inst: amt(g.inst), n: Math.min(1000, Math.max(0, Math.round(Number(g.n) || 0))),
+    start: day(g.start), note: String(g.note || '').slice(0, 80),
+  })).filter((g) => g.amount);
+  const v = JSON.stringify({ h: String(b.h || '').slice(0, 32), phone: String(b.phone || '').replace(/[^\d+ ]/g, '').slice(0, 20), at: nowIso(), groups });
+  await env.DB.prepare("UPDATE companies SET settings_json = json_set(COALESCE(settings_json, '{}'), '$.openGroups', json(?)) WHERE id = ?").bind(v, ctx.companyId).run();
+  return json({ ok: true, saved: groups.length });
+}
+
 export const officeRoutes = [
   ['GET', '/api/office-data/state', state],
   ['GET', '/api/office-data/snapshot', snapshot],
   ['GET', '/api/office-data/changes', changes],
   ['POST', '/api/office-data/changes', saveChanges],
   ['PUT', '/api/office-data/snapshot', putSnapshot],
+  ['POST', '/api/open-groups', openGroups],
 ];

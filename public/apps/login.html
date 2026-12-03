@@ -33,7 +33,7 @@ body{font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;color:var(--ink);bac
 @keyframes float{0%,100%{transform:translate(0,0)}50%{transform:translate(18px,-22px)}}
 .stage>*:not(.rays):not(.orb){position:relative}
 .plate{display:inline-flex;align-items:center;justify-content:center;background:#fff;border-radius:22px;padding:16px 22px;box-shadow:0 18px 50px rgba(0,0,0,.28),0 0 0 6px color-mix(in srgb,#fff 14%,transparent);max-width:300px;animation:rise .7s ease both}
-.plate img{display:block;max-width:100%;max-height:130px}
+.plate img{display:block;max-width:100%;max-height:115px}
 .word{font:800 1.6rem/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.5px;color:var(--brand)}
 .hello{margin:34px 0 4px;font-weight:600;font-size:1rem;color:var(--accent);letter-spacing:.3px;animation:rise .7s .1s ease both}
 .hello::before{content:"";display:inline-block;width:26px;height:3px;border-radius:2px;background:var(--accent);vertical-align:middle;margin-right:10px}
@@ -83,6 +83,40 @@ input:focus{outline:none;border-color:var(--brand);background:#fff;box-shadow:0 
 .by{color:var(--mute);font-size:.75rem;margin:18px 0 0;text-align:center}
 .by b{color:var(--brand)}
 
+/* "Chits opening shortly" cards in a row that slides by itself */
+.og{margin:4px 0 26px;animation:rise .7s .25s ease both;min-width:0}
+.og-h{display:flex;align-items:center;gap:10px;font-weight:700;font-size:1rem;margin:0 0 12px}
+.og-h .new{font:800 .68rem "Plus Jakarta Sans",sans-serif;letter-spacing:.8px;background:var(--accent);color:#1b1b1b;padding:3px 9px;border-radius:999px;position:relative}
+.og-h .new::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 0 var(--glow);animation:ping 1.8s ease-out infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 var(--glow)}100%{box-shadow:0 0 0 12px transparent}}
+.stage,.side,.og,#ogSide,#ogStage,#brandbox{min-width:0;max-width:100%}
+.og-row{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:2px 2px 6px;scrollbar-width:none}
+.og-row::-webkit-scrollbar{display:none}
+.og-c{flex:0 0 282px;scroll-snap-align:start;border-radius:16px;padding:14px 16px;position:relative;overflow:hidden;
+ background:color-mix(in srgb,#fff 11%,transparent);border:1px solid color-mix(in srgb,#fff 24%,transparent);backdrop-filter:blur(6px)}
+.og-c::before{content:"";position:absolute;right:-30px;top:-30px;width:90px;height:90px;border-radius:50%;background:var(--accent);opacity:.25}
+.og-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.78rem;font-weight:700}
+.og-when{color:var(--accent)}
+.og-amt{font:800 1.55rem/1.1 "Plus Jakarta Sans",sans-serif;margin:0 0 8px}
+.og-k{font-size:.66rem;text-transform:uppercase;letter-spacing:.3px;opacity:.75;font-weight:700;margin-top:8px;white-space:nowrap}
+.og-two{display:flex;gap:16px;margin:0 0 12px}.og-two b{font-size:1.05rem}
+.og-go{display:flex;gap:6px}
+.og-go a{flex:1;text-align:center;text-decoration:none;font-weight:700;font-size:.82rem;padding:7px 6px;border-radius:9px;display:flex;align-items:center;justify-content:center;gap:5px}
+.og-go svg{width:15px;height:15px}
+.og-go .call{background:var(--accent);color:#1b1b1b}
+.og-go .wa{background:color-mix(in srgb,#fff 16%,transparent);color:inherit;border:1px solid color-mix(in srgb,#fff 30%,transparent)}
+/* on the white side (phones) */
+.og.light .og-h{color:var(--ink)}
+.og.light .og-c{background:#fff;border:1.5px solid color-mix(in srgb,var(--brand) 18%,#fff);box-shadow:0 8px 22px color-mix(in srgb,var(--brand) 12%,transparent);color:var(--ink);backdrop-filter:none}
+.og.light .og-when{color:color-mix(in srgb,var(--accent) 60%,#000)}
+.og.light .og-amt{color:var(--brand)}
+.og.light .og-k{color:var(--mute);opacity:1}
+.og.light .og-go .wa{background:#fff;color:var(--brand);border-color:color-mix(in srgb,var(--brand) 30%,#fff)}
+.og-pill{display:none;align-items:center;gap:8px;margin:14px auto 0;font:700 .85rem "Plus Jakarta Sans",sans-serif;color:#1b1b1b;background:var(--accent);border:0;border-radius:999px;padding:8px 16px;cursor:pointer;box-shadow:0 0 0 0 var(--glow);animation:ping 1.8s ease-out infinite}
+.og-pill svg{width:15px;height:15px}
+#ogSide{display:none;width:100%;max-width:420px;margin:22px auto 0}
+.side{flex-direction:column}
+
 /* Phones and small tablets: the brand stage becomes a header, the card overlaps it */
 @media (max-width:880px){
  .wrap{grid-template-columns:1fr;grid-template-rows:auto 1fr}
@@ -91,7 +125,9 @@ input:focus{outline:none;border-color:var(--brand);background:#fff;box-shadow:0 
  .plate{max-width:220px;padding:12px 16px;border-radius:18px}.plate img{max-height:90px}
  .hello{margin:18px 0 2px}.hello::before{display:none}
  .coname{font-size:1.45rem;margin:0}
- .lead,.pts,.web{display:none}
+ .lead,.pts,.web,#ogStage{display:none}
+ #ogSide{display:block}
+ .og-pill{display:inline-flex}
  .side{background:#fff;align-items:flex-start;padding:0 16px 28px}
  .card{margin-top:-56px;padding:24px 20px 18px}
 }
@@ -101,7 +137,7 @@ input:focus{outline:none;border-color:var(--brand);background:#fff;box-shadow:0 
 <body>
 <div class="wrap">
  <section class="stage" id="stage" aria-label="Company"><div class="rays"></div><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div><div id="brandbox"></div></section>
- <section class="side"><main class="card" id="app"></main></section>
+ <section class="side"><main class="card" id="app"></main><div id="ogSide"></div></section>
 </div>
 <script>
 'use strict';
@@ -123,6 +159,9 @@ const I={user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
  rc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
  gavel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 13-7.5 7.5a2.1 2.1 0 0 1-3-3L11 10"/><path d="m16 16 6-6M8 8l6-6M9 7l8 8M21 11l-8-8"/></svg>',
  shield:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>',
+ phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>',
+ wa:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2z"/></svg>',
+ bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>',
  globe:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>'};
 
 async function post(path,body,token){
@@ -135,12 +174,32 @@ const hello=()=>{const h=new Date().getHours();return h<12?'Good morning':h<17?'
 /* white or dark text on the brand colour, whichever reads better */
 function onColor(hex){const m=/^#?([0-9a-f]{6})$/i.exec(hex||'');if(!m)return'#fff';const n=parseInt(m[1],16),c=[n>>16,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)}),L=.2126*c[0]+.7152*c[1]+.0722*c[2];return L>.4?'#17262a':'#fff'}
 
-function stage(){const b=V.brand,name=b?b.name:'Chit Master Pro',web=b&&b.website?String(b.website):'';
+/* "Chits opening shortly" cards, typed in by the owner or staff (office: Management › Sign-in page cards) */
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const amtTxt=n=>n>=1e7&&n%1e5===0?'₹'+(n/1e7).toLocaleString('en-IN')+' Crore':n>=1e5&&n%1e3===0?'₹'+(n/1e5).toLocaleString('en-IN',{maximumFractionDigits:2})+' Lakh':inr(n);
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dtxt=d=>{const[y,m,dd]=d.split('-');return +dd+' '+MON[+m-1]+' '+y};
+function ogList(){const b=V.brand,td=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);return b&&Array.isArray(b.groups)?b.groups.filter(g=>g.amount>0&&(!g.start||g.start>=td)):[]}
+function ogCards(light){const b=V.brand,L=ogList();if(!L.length)return'';
+ const ph=String(b.phone||'').replace(/[^\d+]/g,''),wa=ph.replace(/^\+/,'').replace(/^0/,'');
+ const wan=wa.length===10?'91'+wa:wa;
+ return`<div class="og${light?' light':''}"><div class="og-h"><span class="new">NEW</span>New chits opening shortly</div><div class="og-row">${L.map(g=>{
+  const msg=encodeURIComponent('Hello, I am interested in the '+amtTxt(g.amount)+' chit ('+g.n+' months, '+inr(g.inst)+' a month) opening shortly. Please share the details.');
+  return`<div class="og-c"><div class="og-top"><span class="og-when">Opening shortly</span></div>
+  <div class="og-k">Chit value</div><div class="og-amt">${esc(amtTxt(g.amount))}</div>
+  <div class="og-two">${g.n?`<div><div class="og-k">No. of months</div><b>${g.n}</b></div>`:''}${g.inst?`<div><div class="og-k">Monthly subscription</div><b>${esc(inr(g.inst))}</b></div>`:''}</div>
+  ${ph?`<div class="og-go"><a class="call" href="tel:${esc(ph)}">${I.phone}Call</a>${wan.length>=11?`<a class="wa" href="https://wa.me/${esc(wan)}?text=${msg}" target="_blank" rel="noopener">${I.wa}WhatsApp</a>`:''}</div>`:''}</div>`}).join('')}</div></div>`}
+let ogTimer=0;
+function ogSlide(){clearInterval(ogTimer);ogTimer=setInterval(()=>{document.querySelectorAll('.og-row').forEach(r=>{if(r.matches(':hover')||r.offsetParent===null||r.scrollWidth<=r.clientWidth+4)return;
+ const c=r.querySelector('.og-c'),step=c?c.offsetWidth+12:260;r.scrollLeft+step>=r.scrollWidth-r.clientWidth+4?r.scrollTo({left:0}):r.scrollBy({left:step})})},4000)}
+function stage(){const b=V.brand,name=b?b.name:'Chit Master Pro',web=b&&b.website?String(b.website):'',og=ogCards(false),ogN=ogList().length;
+ $('ogSide').innerHTML=ogCards(true);if(og)ogSlide();
  const webOk=/^https?:\/\//i.test(web),webTxt=web.replace(/^https?:\/\//i,'').replace(/\/$/,'');
  $('brandbox').innerHTML=`<div class="plate">${b&&b.logo?`<img src="${esc(b.logo)}" alt="${esc(name)}">`:`<span class="word">${b?esc(name):'CHIT MASTER PRO'}</span>`}</div>
  <p class="hello">${hello()}</p><h2 class="coname">${b?'Welcome to '+esc(name):'Welcome'}</h2>
  <p class="lead">Staff and members sign in here, from the office or from your phone.</p>
- <ul class="pts"><li><span class="ic">${I.rc}</span>Installments, receipts and statements</li><li><span class="ic">${I.gavel}</span>Auctions, dividends and prize money</li><li><span class="ic">${I.shield}</span>Your own 6-digit password</li></ul>
+ ${og?`<div id="ogStage">${og}</div>`:`<ul class="pts"><li><span class="ic">${I.rc}</span>Installments, receipts and statements</li><li><span class="ic">${I.gavel}</span>Auctions, dividends and prize money</li><li><span class="ic">${I.shield}</span>Your own 6-digit password</li></ul>`}
+ ${og?`<button type="button" class="og-pill" onclick="document.getElementById('ogSide').scrollIntoView({behavior:'smooth',block:'start'})">${I.bell}${ogN===1?'New chit opening shortly':ogN+' new chits opening shortly'}</button>`:''}
  ${webOk?`<a class="web" href="${esc(web)}" target="_blank" rel="noopener">${I.globe}${esc(webTxt)}</a>`:''}`}
 
 const fld=(icon,inner)=>`<div class="fld">${icon}${inner}</div>`;
