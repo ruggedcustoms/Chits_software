@@ -520,6 +520,16 @@
   function onlineLoginPage() {
     if (MUST) return changePwPage();
     const lastCo = store.get(CO_KEY), b = BRAND;
+    // When the company is known, everyone signs in on the one sign-in page (/login?co=…), which carries the
+    // company's branding and its "chits opening shortly" cards. This screen stays only for a browser that has
+    // never signed in to a company (it can still open the browser's own data).
+    let urlCo = '';
+    try { urlCo = (new URLSearchParams(location.search).get('co') || '').trim(); } catch (e) { /* no URL */ }
+    const goCo = urlCo || lastCo;
+    if (goCo && !token && !store.get(TOKEN_KEY)) {
+      setTimeout(() => { if (!token && !store.get(TOKEN_KEY)) location.replace('/apps/login.html?co=' + encodeURIComponent(goCo)); }, 0);
+      return '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;color:#5d6e72">Opening the sign-in page…</div>';
+    }
     const color = b && b.color ? b.color : '#12766b';
     const head = b
       ? (b.logo ? '<div style="text-align:center;margin-bottom:8px"><img src="' + esc(b.logo) + '" alt="" style="max-width:100%;max-height:110px"></div>' : '')
