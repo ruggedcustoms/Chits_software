@@ -5445,6 +5445,15 @@ function dataFixes(){S.fixes=S.fixes||[];const nm=x=>low(x).replace(/\s+/g,'');
    log('HP-26 ticket 34: cancelled Manjunath.P.M on 31-07-2025 (paid '+inr(paid)+', no deductions, refund '+inr(paid)+' due, voucher CRF '+c.vno+'); SWETHA.K enrolled from 31-07-2025; '+back.length+' receipts put back under SWETHA.K: '+back.map(r=>rcNo(r)).join(', '));save();
    FIXMSG=(FIXMSG?FIXMSG+' ':'')+'HP-26 ticket 34: Manjunath.P.M cancelled on 31-07-2025 (refund '+inr(paid)+' due, CRF '+c.vno+'); SWETHA.K enrolled from 31-07-2025 with her '+back.length+' receipts put back ('+inr(back.reduce((q,r)=>q+num(r.amount),0))+'). Auction 13 stays with ticket 34.'}
   else{S.fixes.push('sub-hp26-t34');FIXMSG=(FIXMSG?FIXMSG+' ':'')+'HP-26 ticket 34: not changed, because the ticket is no longer with Manjunath.P.M.'}}}
+ /* 04-12-2026, confirmed by the owner: JP-15 tickets 12 and 19 each had two cancellations. Remove the extra ones that came with the import,
+    CRF 1 (ticket 12, SYEDA SADIYA) and CRF 2 (ticket 19, SHASHI KIRAN.B), both with no refund paid and no receipts under them, and
+    date CRF 3 (ticket 19) 18-08-2026, the day its refund was paid. Copies kept in S.fixKept['jp15-dup-crf']. */
+ if(!S.fixes.includes('jp15-dup-crf')){S.fixes.push('jp15-dup-crf');const drop=['f1k1kvp7e7','9gr3rao8ln'],used=new Set(S.receipts.map(r=>r.settled).filter(Boolean));
+  const L=S.cancels.filter(c=>drop.includes(c.id)&&!(c.pays||[]).length&&!used.has(c.id)&&!S.enrolls.some(e=>e.cancelledFrom===c.id));
+  S.fixKept=S.fixKept||{};S.fixKept['jp15-dup-crf']=JSON.parse(JSON.stringify(L));S.cancels=S.cancels.filter(c=>!L.includes(c));
+  const c3=S.cancels.find(c=>c.id==='065mbip9ri');let dated=false;if(c3&&c3.date!=='2026-08-18'){c3.date='2026-08-18';dated=true}
+  if(L.length||dated){log('JP-15: removed duplicate cancellation'+(L.length>1?'s ':' ')+L.map(c=>'CRF '+c.vno+' (ticket '+c.ticket+')').join(', ')+(dated?'; CRF 3 (ticket 19) dated 18-08-2026':''));save()}
+  FIXMSG=(FIXMSG?FIXMSG+' ':'')+'JP-15: '+(L.length?'duplicate cancellation'+(L.length>1?'s ':' ')+L.map(c=>'CRF '+c.vno+' (ticket '+c.ticket+')').join(' and ')+' removed':'no duplicate cancellation removed')+(dated?'; CRF 3 (ticket 19) now dated 18-08-2026':'')+'. Each ticket now has one cancellation.'}
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */
