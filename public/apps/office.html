@@ -5454,6 +5454,29 @@ function dataFixes(){S.fixes=S.fixes||[];const nm=x=>low(x).replace(/\s+/g,'');
   const c3=S.cancels.find(c=>c.id==='065mbip9ri');let dated=false;if(c3&&c3.date!=='2026-08-18'){c3.date='2026-08-18';dated=true}
   if(L.length||dated){log('JP-15: removed duplicate cancellation'+(L.length>1?'s ':' ')+L.map(c=>'CRF '+c.vno+' (ticket '+c.ticket+')').join(', ')+(dated?'; CRF 3 (ticket 19) dated 18-08-2026':''));save()}
   FIXMSG=(FIXMSG?FIXMSG+' ':'')+'JP-15: '+(L.length?'duplicate cancellation'+(L.length>1?'s ':' ')+L.map(c=>'CRF '+c.vno+' (ticket '+c.ticket+')').join(' and ')+' removed':'no duplicate cancellation removed')+(dated?'; CRF 3 (ticket 19) now dated 18-08-2026':'')+'. Each ticket now has one cancellation.'}
+ /* 04-12-2026, confirmed by the owner: JP-13 tickets 33, 34 and 36. The first holder paid some installments and the ticket was cancelled (no charges);
+    the new subscriber took it over and later won the auction. On 03-12-2026 the enrolment change had moved the new subscriber's receipts to the first holder.
+    For each ticket: cancel the first holder on the owner's date (his own receipts, by id, go under the cancellation; refund = what he paid, due until the
+    refund payment is entered), enrol the new subscriber from that date with the enrolment's other details, and give the other receipts back to him.
+    Ticket 33: MAS Traders paid ₹1,61,770 (receipts of 14-12-2023 to 27-06-2024, 26-12-2024 and 25-03-2025), cancelled 19-06-2025; MUNNANJU.V from 30-06-2025.
+    Ticket 34: MAS Traders paid ₹1,61,770 (14-12-2023 to 27-06-2024, 26-12-2024 and 29-03-2025), cancelled 11-07-2025; BHASKARACHAR SHARAVATHI.R from 11-07-2025.
+    Ticket 36: HARISH PUTTAPPA paid ₹50,000 (14-12-2023 and 25-01-2024), cancelled 13-12-2023; SHIVA KUMAR.O.S enrolled from that date (his first receipt is 20-06-2024).
+    The cheque receipts of 31-12-2024 (₹17,810, cheque 875063) on tickets 33 and 34 are left on the ticket, with the new subscriber. */
+ {const g=S.groups.find(x=>x.name==='JP-13');
+ const subT=(key,t,fromPid,toPid,D,mineIds,reason)=>{if(S.fixes.includes(key))return;S.fixes.push(key);const e=S.enrolls.find(x=>x.gid===g.id&&x.ticket==t),to=S.persons.find(p=>p.id===toPid),lbl='JP-13 ticket '+t;
+  if(!e||e.pid!==fromPid||!to){FIXMSG=(FIXMSG?FIXMSG+' ':'')+lbl+': not changed, because the ticket is no longer with '+pname(fromPid)+'.';return}
+  const all=S.receipts.filter(r=>r.gid===g.id&&r.ticket==t&&!r.settled),mine=all.filter(r=>mineIds.includes(r.id)),rest=all.filter(r=>!mineIds.includes(r.id));
+  const paid=Math.round(mine.filter(r=>!r.cancel&&!r.dis).reduce((q,r)=>q+subOf(r),0));
+  S.seq.c=(S.seq.c||0)+1;const c={id:uid(),gid:g.id,ticket:t,pid:fromPid,date:D,reason,paid,ctype:'pctPaid',cval:0,comm:0,chg:0,oth:0,remark:'',ded:0,refund:paid,after:'vac',series:'CRF',vno:S.seq.c,pays:[],enrolDate:e.date||'',enrolAgent:e.agent||''};
+  mine.forEach(r=>r.settled=c.id);S.cancels.push(c);
+  S.enrolls=S.enrolls.filter(x=>x!==e);S.enrolls.push(Object.assign({},JSON.parse(JSON.stringify(e)),{id:uid(),pid:toPid,date:D}));
+  let moved=0;['receipts','bidAdv','future','pdcs','calls'].forEach(k=>(S[k]||[]).forEach(x=>{if(x.gid===g.id&&x.ticket==t&&x.pid===fromPid&&!x.settled){x.pid=toPid;moved++}}));
+  log(lbl+': cancelled '+pname(fromPid)+' on '+dmy(D)+' ('+mine.length+' receipts, paid '+inr(paid)+', no charges, refund '+inr(paid)+', CRF '+c.vno+'); '+to.name+' enrolled from '+dmy(D)+'; '+moved+' receipts and other records given back to '+to.name);save();
+  FIXMSG=(FIXMSG?FIXMSG+' ':'')+lbl+': '+pname(fromPid)+' cancelled on '+dmy(D)+' (paid '+inr(paid)+', refund '+inr(paid)+', CRF '+c.vno+'); '+to.name+' enrolled from '+dmy(D)+' with '+moved+' receipts ('+inr(rest.reduce((q,r)=>q+num(r.amount),0))+').'};
+ if(g){
+  subT('sub-jp13-t33',33,'rqrkjirk6b','n5wa4ni6h0','2025-06-19',['5yoqmbqxx9','18s3slk0mi','5bpkwj20mj','t51ujmsh0z','q6vlyueh11','zbnkc08h12','no1utloh19','w9va4zoh1c'],'Cancelled; MUNNANJU.V took the ticket over');
+  subT('sub-jp13-t34',34,'rqrkjirk6b','vyv2yky6vg','2025-07-11',['ss4kth21pt','2a6sm5q0mi','stzpmma0mj','y6tdh09h0z','d0z4es4h11','bqhu91eh12','j25zn9ih19','hmmcbwsh1c'],'Cancelled; BHASKARACHAR SHARAVATHI.R took the ticket over');
+  subT('sub-jp13-t36',36,'lwmr9ph2pd','s1jldzj6vg','2023-12-13',['56xa4y0rw9','ng3iq1t0mh'],'Cancelled; SHIVA KUMAR.O.S took the ticket over')}}
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */
