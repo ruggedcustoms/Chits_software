@@ -526,6 +526,8 @@
     let urlCo = '';
     try { urlCo = (new URLSearchParams(location.search).get('co') || '').trim(); } catch (e) { /* no URL */ }
     const goCo = urlCo || lastCo;
+    // Signed in and the company's data is still loading: a plain "opening" screen, not a sign-in form.
+    if (token) return '<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--bg);color:var(--mute)"><div style="width:34px;height:34px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:cmspin .8s linear infinite"></div><div>Opening ' + esc((b && b.name) || 'Chit Master Pro') + '…</div><style>@keyframes cmspin{to{transform:rotate(360deg)}}</style></div>';
     if (goCo && !token && !store.get(TOKEN_KEY)) {
       setTimeout(() => { if (!token && !store.get(TOKEN_KEY)) location.replace('/apps/login.html?co=' + encodeURIComponent(goCo)); }, 0);
       return '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;color:#5d6e72">Opening the sign-in page…</div>';
