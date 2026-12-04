@@ -21,21 +21,21 @@ body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--body)}
 .hd .mid{flex:1;min-width:240px;text-align:center}.hd .mid .r1{display:flex;justify-content:center;gap:26px;flex-wrap:wrap;font-size:.88rem;font-weight:600}.hd .mid .r2{font:700 1.15rem var(--body);margin-top:6px}
 .hd .usr{display:flex;align-items:center;gap:10px;font-weight:600}.hd .usr button{all:unset;cursor:pointer;border:1px solid rgba(255,255,255,.5);border-radius:5px;padding:4px 10px;font-size:.82rem}.hd .usr button:hover{background:rgba(255,255,255,.15)}
 .tn{background:var(--tn);display:flex;gap:4px;padding:8px 16px;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,.12)}
-.tn button{all:unset;box-sizing:border-box;cursor:pointer;color:#fff;padding:9px 16px;border-radius:4px;font-weight:500}
-.tn button:hover{background:rgba(255,255,255,.12)}.tn button.on{background:var(--red)}.tn button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.tn button,.tn a{all:unset;box-sizing:border-box;cursor:pointer;color:#fff;padding:9px 16px;border-radius:4px;font-weight:500}
+.tn button:hover,.tn a:hover{background:rgba(255,255,255,.12)}.tn button.on,.tn a.on{background:var(--red)}.tn button:focus-visible,.tn a:focus-visible{outline:2px solid #fff;outline-offset:1px}
 .bd{display:flex;flex:1;min-width:0;align-items:flex-start}
 aside{background:var(--sn);color:#fff;width:236px;flex:none;border-radius:0 0 10px 0;margin:10px 0 0;overflow:hidden}
 aside h4{margin:0;background:#06241f;color:#fff;text-align:center;padding:13px 10px;font-size:1rem;border-radius:0 12px 0 0}
-aside button{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;padding:12px 16px;border-bottom:1px solid var(--sn2);font-size:1rem}
-aside button:hover{background:rgba(255,255,255,.1)}aside button.on{background:#06302a;font-weight:600}aside button:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+aside button,aside a{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;padding:12px 16px;border-bottom:1px solid var(--sn2);font-size:1rem}
+aside button:hover,aside a:hover{background:rgba(255,255,255,.1)}aside button.on,aside a.on{background:#06302a;font-weight:600}aside button:focus-visible,aside a:focus-visible{outline:2px solid #fff;outline-offset:-2px}
 .bd>div{flex:1;min-width:0}
 .bc{padding:10px clamp(16px,3vw,34px) 0;font-size:.95rem}.bc a{color:var(--ink);text-decoration:none}.bc a:hover{text-decoration:underline}
 .lg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);background:var(--panel);margin-bottom:16px}
 .lg .it{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);cursor:pointer;min-width:0}
-.lg .it:hover{background:var(--soft)}.lg .it:nth-child(2n){border-right:0}
+.lg a.it{color:inherit;text-decoration:none}.lg .it:hover{background:var(--soft)}.lg .it:nth-child(2n){border-right:0}
 .lg .it svg{flex:none;width:34px;height:34px;color:var(--mute)}.lg .it .t{flex:1;min-width:0}.lg .it b{display:block;font-size:1rem}.lg .it span.d{display:block;color:var(--mute);font-size:.92rem}.lg .it .o{font-size:1rem;padding-left:10px;color:var(--ink)}
 .ft{background:linear-gradient(var(--hd1),var(--hd2));color:#fff;text-align:center;padding:14px 10px;font-size:.95rem}
-@media(max-width:860px){.bd{flex-direction:column}aside{width:100%;margin:0;border-radius:0;display:flex;flex-wrap:wrap}aside h4{width:100%;border-radius:0}aside button{width:auto;flex:1 1 auto;border-right:1px solid var(--sn2)}.bd>div{width:100%}.lg{grid-template-columns:1fr}.lg .it{border-right:0}.hd .mid{text-align:left}.hd .mid .r1{justify-content:flex-start}}
+@media(max-width:860px){.bd{flex-direction:column}aside{width:100%;margin:0;border-radius:0;display:flex;flex-wrap:wrap}aside h4{width:100%;border-radius:0}aside button,aside a{width:auto;flex:1 1 auto;border-right:1px solid var(--sn2)}.bd>div{width:100%}.lg{grid-template-columns:1fr}.lg .it{border-right:0}.hd .mid{text-align:left}.hd .mid .r1{justify-content:flex-start}}
 main{padding:22px clamp(16px,3vw,34px) 60px;min-width:0;max-width:1180px}
 h1{font:600 1.6rem/1.2 var(--display);margin:0 0 4px;text-wrap:balance}
 h2{font:600 1.15rem var(--display);margin:0 0 10px}
@@ -134,12 +134,12 @@ html{color-scheme:light}body{font-weight:500}
 .hd .mid .r1{color:var(--hdmute);font-weight:500;font-size:.82rem}.hd .mid .r2{font:800 1.05rem var(--body);margin-top:3px;color:var(--hdink)}
 .hd .usr{color:var(--hdink)}.hd .usr button{border:1px solid var(--line);color:var(--hdink);border-radius:10px;padding:7px 14px;font-weight:600}.hd .usr button:hover{background:var(--navhov)}
 .tn{background:var(--hdbg);border-top:0;border-bottom:1px solid var(--line);padding:8px 20px;gap:6px}
-.tn button{color:var(--hdink);padding:10px 18px;border-radius:10px;font-weight:600;font-size:.95rem}
-.tn button:hover{background:var(--navhov)}.tn button.on{background:var(--navon-bg);color:var(--navon-ink);font-weight:700}.tn button:focus-visible{outline:2px solid var(--accent)}
+.tn button,.tn a{color:var(--hdink);padding:10px 18px;border-radius:10px;font-weight:600;font-size:.95rem}
+.tn button:hover,.tn a:hover{background:var(--navhov)}.tn button.on,.tn a.on{background:var(--navon-bg);color:var(--navon-ink);font-weight:700}.tn button:focus-visible,.tn a:focus-visible{outline:2px solid var(--accent)}
 aside{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;margin:16px 0 0 16px;padding:8px}
 aside h4{background:transparent;color:var(--mute);text-align:left;padding:10px 12px 6px;font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;border-radius:0}
-aside button{border-bottom:0;border-radius:10px;padding:11px 12px;font-size:.95rem;font-weight:600;color:var(--ink);margin:2px 0}
-aside button:hover{background:var(--navhov)}aside button.on{background:var(--navon-bg);color:var(--navon-ink);font-weight:700}aside button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+aside button,aside a{border-bottom:0;border-radius:10px;padding:11px 12px;font-size:.95rem;font-weight:600;color:var(--ink);margin:2px 0}
+aside button:hover,aside a:hover{background:var(--navhov)}aside button.on,aside a.on{background:var(--navon-bg);color:var(--navon-ink);font-weight:700}aside button:focus-visible,aside a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .bc a{color:var(--mute)}
 main a:not(.btn){color:var(--accent);font-weight:600}
 h1{font:800 1.75rem/1.2 var(--display);letter-spacing:-.02em}h2{font:700 1.1rem var(--display)}
@@ -153,7 +153,7 @@ input,select,textarea{border-radius:10px;padding:10px;border-width:1.5px}
 .pill{font-weight:700}
 .flash,.confirm,.calc{border-radius:14px}
 .ft{background:var(--hdbg);color:var(--mute);border-top:1px solid var(--line)}
-@media(max-width:860px){aside{margin:10px 12px 0;display:flex;flex-wrap:wrap}aside button{flex:1 1 auto}}
+@media(max-width:860px){aside{margin:10px 12px 0;display:flex;flex-wrap:wrap}aside button,aside a{flex:1 1 auto}}
 /* company colours (see applyCoTheme): a stripe in the company's two colours, the company name in its colour, a colour line on printed slips */
 .co-themed .hd{border-top:5px solid transparent;border-image:linear-gradient(90deg,var(--co1),var(--co2)) 1}
 .co-themed .hd .mid .r2{color:var(--accent)}
@@ -332,7 +332,15 @@ function err(t){const e=$('err');if(e){e.textContent=t;e.hidden=!t;if(t)e.scroll
 function askConfirm(t,fn){ask_={t,fn};render();scrollTo(0,0)}
 function yes(){const f=ask_.fn;ask_=null;f()}
 function no(){ask_=null;render()}
-function go(page,sub,id){ui={page,sub:sub||null,id:id||null};flash=null;ask_=null;render();scrollTo(0,0)}
+function go(page,sub,id){ui={page,sub:sub||null,id:id||null};flash=null;ask_=null;navHash();render();scrollTo(0,0)}
+/* menu items are links (#addresses), so right-click "Open in new tab" and Ctrl/Cmd-click open a page in another tab; the address also keeps the page on reload */
+const navHref=(page,sub,id)=>page==='menu'?'#m/'+sub+'/'+(id==null?'':id):'#'+page;
+function navHash(){try{const h=ui.page==='menu'?navHref('menu',ui.sub,ui.id):ui.page&&ui.page!=='super'?'#'+ui.page:'';if(h&&location.hash!==h)history.replaceState(null,'',location.pathname+location.search+h)}catch(e){}}
+function navClk(e,f){if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return true;f();return false}
+function navOpen(){const h=decodeURIComponent((location.hash||'').slice(1));if(!h)return;try{
+ if(h.indexOf('m/')===0){const [,t,i]=h.split('/');if(MENU[t])ui={page:'menu',sub:t,id:i===''?0:+i}}
+ else if(h.indexOf('k/')===0){goK(h.slice(2))}
+ else if(/^[a-z]+$/.test(h)&&h!=='super')ui={page:h,sub:null,id:null}}catch(e){}}
 function copyText(t,msg){
  const fb=()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');note(msg||'Copied.')}catch(e){note('Copy is blocked here. Select the text and copy it manually.','bad')}a.remove()};
  try{navigator.clipboard.writeText(t).then(()=>note(msg||'Copied.'),fb)}catch(e){fb()}}
@@ -511,7 +519,7 @@ const catsOf=m=>MENU[m].cats.map((c,i)=>({i,n:c.n,it:c.it.filter(x=>can(x[0]))})
 const catOfPage=(m,pg)=>catsOf(m).find(c=>c.it.some(x=>x[0]===pg));
 const ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg>';
 function pageMenu(){const m=ui.sub,cs=catsOf(m);if(!cs.length)return noAccess();const c=cs.find(x=>String(x.i)===String(ui.id))||cs[0];
- return`<h1>${esc(c.n)}</h1><p class="sub">Choose what you want to do.</p><div class="lg">${c.it.map(([k,t,d])=>`<div class="it" tabindex="0" role="button" onclick="goK('${k}')" onkeydown="if(event.key==='Enter')goK('${k}')">${ICON}<div class="t"><b>${esc(t)}</b><span class="d">${esc(d)}</span></div><span class="o">OPEN</span></div>`).join('')}${c.it.length%2?'<div class="it" style="cursor:default"></div>':''}</div>`}
+ return`<h1>${esc(c.n)}</h1><p class="sub">Choose what you want to do.</p><div class="lg">${c.it.map(([k,t,d])=>`<a class="it" href="#k/${esc(k)}" onclick="return navClk(event,()=>goK('${k}'))">${ICON}<div class="t"><b>${esc(t)}</b><span class="d">${esc(d)}</span></div><span class="o">OPEN</span></a>`).join('')}${c.it.length%2?'<div class="it" style="cursor:default"></div>':''}</div>`}
 function fyText(){const n=new Date(),y=n.getMonth()>=3?n.getFullYear():n.getFullYear()-1;return'FY: 01/04/'+y+' - 31/03/'+(y+1)}
 function istText(){const o={timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true},p={};new Intl.DateTimeFormat('en-GB',o).formatToParts(new Date()).forEach(x=>p[x.type]=x.value);return'IST: '+p.day+'-'+p.month+'-'+p.year+' '+p.hour+':'+p.minute+' '+String(p.dayPeriod||'').toUpperCase()}
 function clockTick(){const e=document.getElementById('hd_t');if(e)e.textContent=istText()}
@@ -520,7 +528,7 @@ function crumbs(){const t=topOf(),lab=(NAV.find(x=>x[0]===t)||[t,t])[1];if(!MENU
  const c=ui.page==='menu'?catsOf(t).find(x=>String(x.i)===String(ui.id))||catsOf(t)[0]:catOfPage(t,curKey()),it=ui.page==='menu'?null:c&&c.it.find(x=>x[0]===curKey());
  return`<div class="bc"><a href="#" onclick="go('menu','${t}',${c?c.i:0});return false">${esc(MENU[t].t)}</a>${c?` &gt; <a href="#" onclick="go('menu','${t}',${c.i});return false">${esc(c.n)}</a>`:''}${it?` &gt; <b>${esc(it[1])}</b>`:''}</div>`}
 function sideNav(){const t=topOf();if(!MENU[t])return'';const cs=catsOf(t),cur=ui.page==='menu'?(cs.find(x=>String(x.i)===String(ui.id))||cs[0]||{}).i:(catOfPage(t,curKey())||{}).i;
- return`<aside aria-label="${esc(MENU[t].t)} menu"><h4>${esc(MENU[t].t)}</h4>${cs.map(c=>`<button class="${c.i===cur?'on':''}" onclick="go('menu','${t}',${c.i})">${esc(c.n)}</button>`).join('')}</aside>`}
+ return`<aside aria-label="${esc(MENU[t].t)} menu"><h4>${esc(MENU[t].t)}</h4>${cs.map(c=>`<a class="${c.i===cur?'on':''}" href="${navHref('menu',t,c.i)}" onclick="return navClk(event,()=>go('menu','${t}',${c.i}))">${esc(c.n)}</a>`).join('')}</aside>`}
 
 /* ---------- customer app logins ---------- */
 const appL=()=>S.appLogins||(S.appLogins={});
@@ -908,9 +916,10 @@ function render(){JC=null;RIX=null;RFY=null;
  applyCoTheme();
  if(typeof needLogin==='function'&&needLogin()&&ui.page!=='super'){$('app').innerHTML=(flash?`<div class="flash ${flash.k==='bad'?'bad':''}" id="flash" role="status">${esc(flash.t)}</div>`:'')+loginPage();return}
  const pages={surety:pageSurety,loans:pageLoans,fdreg:pageFdReg,advsub:pageAdvSub,cgbal:pageCgBal,audit:pageAudit,dupm:pageDupM,phist:pageHist,targets:pageTargets,approvals:pageApprovals,agpay:pageAgPay,bstmt:pageBStmt,gclose:pageGClose,enq:pageEnq,promo:pagePromo,bulkrc:pageBulkRc,kyc:pageKyc,osum:pageOsum,diary:pageDiary,daysheet:pageDaySheet,sms:pageSms,notices:pageNotices,vouch:pageVouch,cashrc:pageCashRc,cashpay:pageCashPay,petty:pagePetty,bankdep:pageBankDep,bankpay:pageBankPay,banktr:pageBankTr,appusers:pageAppUsers,menu:pageMenu,dash:pageDash,groups:pageGroups,members:pageMembers,enroll:pageEnroll,auctions:pageAuctions,payable:pagePayable,cancel:pageCancel,receipts:pageReceipts,reports:pageReports,masters:pageMasters,accounts:pageAccounts,import:pageImport,daily:pageDaily,future:pageFuture,advance:pageAdvance,denom:pageDenom,chqm:pageCheques,chqi:pageIssued,reauc:pageReauction,transfer:pageTransfer,rmpay:pageRmPay,subref:pageSubRef,bidadv:pageBidAdv,pdc:pageCheqPd,agcomm:pageAgComm,super:pageSuper,staff:pageStaff,settings:pageSettings,security:pageSecurity,backup:pageBackup,health:pageHealth,chqupd:pageChqUpd,readj:pageReadj,yearclose:pageYear,clearrc:pageClearRc,clearauc:pageClearAuc,bulkmsg:pageBulkMsg,bulkmem:pageBulkMem};
+ if(!pages[ui.page])ui={page:'dash',sub:null,id:null};
  let body='';try{const cb=SU.on?'':coBlock(curCo());body=cb&&ui.page!=='super'?blockPage(curCo(),cb):(ui.page!=='super'&&!can(ui.page)?noAccess():pages[ui.page]())}catch(e){body=`<div class="card"><p class="err">Something went wrong on this page: ${esc(e.message)}</p></div>`;console.error(e)}
  $('app').innerHTML=`<div class="shell"><header class="hd"><div class="logo">${S.coLogo?`<img class="cl" src="${S.coLogo}" alt="${esc(S.company||'Company')} logo">`:`<i class="lm">C</i>`}<span>Chit Master Pro<small>Chit fund management</small></span></div><div class="mid"><div class="r1"><span>${fyText()}</span><span id="hd_t">${istText()}</span></div><div class="r2">${esc(S.company||curCo().name||'Set your company name in Settings')}</div></div><div class="usr">${ST.user?`<span>${esc(ST.user.name)}</span><button onclick="logout()">Sign out</button>`:''}</div></header>
- <nav class="tn" aria-label="Main">${NAV.filter(([k])=>k==='super'?(!ST.user):NG[k]?NG[k].some(m=>can(m[0])):can(k)).map(([k,l])=>`<button class="${topOf()===k?'on':''}" onclick="${MENU[k]?`go('menu','${k}',${(catsOf(k)[0]||{i:0}).i})`:`go('${k}')`}">${l}</button>`).join('')}</nav>
+ <nav class="tn" aria-label="Main">${NAV.filter(([k])=>k==='super'?(!ST.user):NG[k]?NG[k].some(m=>can(m[0])):can(k)).map(([k,l])=>{const i=MENU[k]?(catsOf(k)[0]||{i:0}).i:0,js=MENU[k]?`go('menu','${k}',${i})`:`go('${k}')`;return`<a class="${topOf()===k?'on':''}" href="${MENU[k]?navHref('menu',k,i):navHref(k)}" onclick="return navClk(event,()=>${js})">${l}</a>`}).join('')}</nav>
  <div class="bd">${sideNav()}<div>${crumbs()}<main>${SU.on&&ui.page!=='super'?`<div class="flash">Super admin view of <b>${esc(curCo().name)}</b>. <a href="#" onclick="go('super');return false">Back to companies</a></div>`:''}${ask_?`<div class="confirm" role="alert"><span>${esc(ask_.t)}</span><button class="btn sm" onclick="yes()">Yes, continue</button><button class="btn g sm" onclick="no()">Cancel</button></div>`:''}
  ${flash?`<div class="flash ${flash.k==='bad'?'bad':''}" id="flash" role="status">${esc(flash.t)}</div>`:''}${body}</main></div></div><footer class="ft">Copyright ${new Date().getFullYear()} - ${new Date().getFullYear()+1} &nbsp; ${esc(S.company||curCo().name||'')}</footer></div>`;
  gfDecorate();if(ui.page==='receipts'&&ui.sub==='sms')smsLink();if(ui.page==='groups'&&ui.sub==='form'&&$('f_coMode')){gBind();$('f_coMode').onchange=coPick;$('f_coTickets').readOnly=$('f_coMode').value!=='custom'}if(ui.page==='cancel'&&$('cn_sum'))cnCalc();if(ui.page==='auctions')aCalc();if(ui.page==='auctions'&&ui.sub==='live'){liveTick();if(!liveTick.h)liveTick.h=setInterval(liveTick,1000)}if(ui.page==='receipts')rInfo();if(ui.page==='daily')dInfo();if(ui.page==='future'&&!ui.sub)fMode();if(ui.page==='advance')avInfo();if(ui.page==='denom'&&!ui.sub)dnCalc();if(ui.page==='dash'&&!ui.sub){if(!pdPop())callPop()}if(ui.page==='enroll'&&ui.sub==='form')eFillTickets(true)}
@@ -5530,7 +5539,7 @@ document.addEventListener('paste',e=>{const el=e.target;if(!el||el.tagName!=='IN
 /* online version (online.js, loaded next): show a plain "opening" screen until it takes over, not this browser's own sign-in screen */
 const CM_ONL=location.protocol!=='file:'&&(()=>{try{return localStorage.getItem('cm-mode')!=='local'}catch(e){return true}})();
 if(CM_ONL)loginPage=()=>'<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--bg);color:var(--mute)"><div style="width:34px;height:34px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:cmspin .8s linear infinite"></div><div>Opening Chit Master Pro…</div><style>@keyframes cmspin{to{transform:rotate(360deg)}}</style></div>';
-REG=regLoad();KEY=curCo().key;S=load();initS(curCo());dataFixes();secInit();if(!curCo().name){curCo().name=S.company||'My company';}regSave();render();if(FIXMSG){if(!CM_ONL)note(FIXMSG);FIXMSG=''} /* online: the shared data's own fix messages are shown by online.js */
+REG=regLoad();KEY=curCo().key;S=load();initS(curCo());dataFixes();secInit();if(!curCo().name){curCo().name=S.company||'My company';}regSave();navOpen();render();if(FIXMSG){if(!CM_ONL)note(FIXMSG);FIXMSG=''} /* online: the shared data's own fix messages are shown by online.js */
 </script>
 <script src="online.js"></script>
 
