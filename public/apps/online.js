@@ -508,6 +508,7 @@
     showLicence();
     token = '';
     store.set(TOKEN_KEY, '');
+    snapForget();
     ST.user = null;
     BASE = null;
     S = norm({});
@@ -770,18 +771,38 @@
     if (!res.ok) { const x = new Error(d.error || 'The server refused this (' + res.status + ').'); x.status = res.status; throw x; }
     return d;
   }
-  async function fetchSnap() {
+  // The whole copy (several MB) changes only every few hundred saves, so this browser keeps the last one it had
+  // (Cache Storage, per company) and downloads it again only when the server has a newer one. Cleared on sign-out.
+  const SNAP_CACHE = 'cm-snap-v1';
+  const snapKey = () => '/__cm_snap/' + encodeURIComponent(COID || 'x');
+  async function snapCache() { try { return 'caches' in window ? await caches.open(SNAP_CACHE) : null; } catch (e) { return null; } }
+  async function snapKeep(buf, ver, sha) {
+    const c = await snapCache();
+    if (c) try { await c.put(snapKey(), new Response(buf, { headers: { 'content-type': 'application/octet-stream', 'x-version': String(ver), 'x-sha': sha || '' } })); } catch (e) { /* storage full or blocked */ }
+  }
+  function snapForget() { try { if ('caches' in window) caches.delete(SNAP_CACHE); } catch (e) { /* blocked */ } }
+  async function fetchSnap(want) {
+    if (want) {
+      const c = await snapCache();
+      if (c) try {
+        const hit = await c.match(snapKey());
+        if (hit && +hit.headers.get('x-version') === +want) return { ver: +want, sha: hit.headers.get('x-sha') || '', text: await gunzipText(await hit.arrayBuffer()), cached: true };
+      } catch (e) { /* unreadable: download it */ }
+    }
     const res = await shSend('GET', '/office-data/snapshot');
     const ver = +res.headers.get('x-version'), sha = res.headers.get('x-sha') || '';
-    return { ver, sha, text: await gunzipText(await res.arrayBuffer()) };
+    const buf = await res.arrayBuffer();
+    await snapKeep(buf, ver, sha);
+    return { ver, sha, text: await gunzipText(buf) };
   }
   const fetchChanges = (after) => shSend('GET', '/office-data/changes?after=' + after);
 
   // The newest copy plus the changes after it.
-  async function loadLatest() {
+  async function loadLatest(want) {
     for (let i = 0; i < 3; i++) {
-      const sn = await fetchSnap();
-      const data = JSON.parse(sn.text);
+      const sn = await fetchSnap(i === 0 ? want : 0);
+      let data;
+      try { data = JSON.parse(sn.text); } catch (e) { if (sn.cached) { snapForget(); continue; } throw e; }
       let ver = sn.ver;
       const ch = await fetchChanges(ver);
       if (ch.reload || ch.changes.some((c) => c.ops.some((o) => o.o === 'reload'))) continue;
@@ -807,7 +828,7 @@
   async function shStart(st) {
     showBusy(true, 'Loading the company data…');
     try {
-      const L = await loadLatest();
+      const L = await loadLatest(st.snap_version);
       keepAside(L.data);
       SH.base = baseOf(L.data);
       SH.ver = L.ver;
@@ -1016,8 +1037,9 @@
       for (const k of EXCL) if (SH.kept[k] !== undefined) parts.push(JSON.stringify(k) + ':' + JSON.stringify(SH.kept[k]));
       const text = '{' + parts.join(',') + '}';
       const ver = SH.ver;
-      const r = await shSend('PUT', '/office-data/snapshot?kind=compact&base=' + ver + '&sha=' + (await sha256(text)), await gzipBytes(text), 'application/octet-stream');
-      if (!r.conflict) SH.snap = r.snap_version;
+      const sha = await sha256(text), gz = await gzipBytes(text);
+      const r = await shSend('PUT', '/office-data/snapshot?kind=compact&base=' + ver + '&sha=' + sha, gz, 'application/octet-stream');
+      if (!r.conflict) { SH.snap = r.snap_version; await snapKeep(gz, r.snap_version, sha); }
     } catch (e) { console.warn('Could not save a fresh copy', e); }
     SH.busy = false;
     if (SH.again) { SH.again = false; shPush(); }
