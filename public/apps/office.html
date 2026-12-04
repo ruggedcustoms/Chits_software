@@ -231,7 +231,8 @@ const lzUnpack=z=>{const d=['','',''],parts=[];let p=0,bit=14,w='';
 const readStore=k=>{const r=localStorage.getItem(k);return r?JSON.parse(r[0]==='\u0001'?lzUnpack(r.slice(1)):r):null};
 let storeStale=false;
 function storeBar(msg){let b=document.getElementById('store-bar');if(!msg){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='store-bar';b.setAttribute('role','alert');b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:9999;background:#b42318;color:#fff;padding:12px 16px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.3)';document.body.appendChild(b)}b.innerHTML=msg}
-window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue!==e.oldValue){storeStale=true;storeBar('This company\'s data was changed in another tab or window. Changes made here are no longer saved, so they cannot overwrite it. <button class="btn sm" onclick="location.reload()">Reload this page</button>')}});
+/* only for this browser's own data: online, every tab saves to the server (online.js keeps the tabs in step), so several tabs are fine */
+window.addEventListener('storage',e=>{if(location.protocol!=='file:'&&(()=>{try{return localStorage.getItem('cm-mode')!=='local'}catch(x){return true}})())return;if(e.key===KEY&&e.newValue!==e.oldValue){storeStale=true;storeBar('This company\'s data was changed in another tab or window. Changes made here are no longer saved, so they cannot overwrite it. <button class="btn sm" onclick="location.reload()">Reload this page</button>')}});
 function load(){let d=null;try{d=readStore(KEY)}catch(e){}
  if(!d&&KEY==='chit-manager-v2'){try{const o=localStorage.getItem('chit-manager-v1');if(o)d=migrate(JSON.parse(o))}catch(e){}}
  return norm(d)}
