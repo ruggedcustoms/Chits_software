@@ -51,6 +51,7 @@ label.f{display:flex;flex-direction:column;gap:3px;font-size:.82rem;color:var(--
 label.chk{display:flex;align-items:center;gap:8px;font-size:.92rem;color:var(--ink);padding-top:18px}
 label.chk input{width:auto}
 input,select,textarea{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%;min-width:0}
+input.dmy{padding-right:32px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a979b' stroke-width='2' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;background-size:16px}
 input[readonly]{background:var(--soft)}
 input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visible,tr.click:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .btn{font:inherit;font-weight:600;background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);border-radius:6px;padding:8px 14px;cursor:pointer}
@@ -2163,7 +2164,7 @@ function rcTotRow(L){const v=rcTotOf(L),x=L.length-v.length;return`<tr style="fo
 function rcModeLine(L){const m={};rcTotOf(L).forEach(r=>{const k=r.mode||'Other';m[k]=(m[k]||0)+num(r.amount)});const k=Object.keys(m).sort();return k.length>1?`<p class="muted" style="margin:6px 0 0">By mode: ${k.map(x=>esc(x)+' '+inr(m[x])).join(' &middot; ')}</p>`:''}
 /* a date box that filters a page: wait until the year is fully typed, then redraw keeping the scroll position and the
    cursor in the same date box, so Tab goes on to the next box instead of the page jumping to the top */
-function dtSet(el,set){const v=el.value;if(v&&+v.slice(0,4)<1900)return;const all=[...document.querySelectorAll('input[type=date]')],i=all.indexOf(el),y=scrollY;set(v);render();scrollTo(0,y);const n=document.querySelectorAll('input[type=date]')[i];if(n&&i>=0)n.focus({preventScroll:true})}
+function dtSet(el,set){const v=el.value;if(v&&+v.slice(0,4)<1900)return;const DQ='input.dmy,input[type=date]',all=[...document.querySelectorAll(DQ)],i=all.indexOf(el),y=scrollY;set(v);render();scrollTo(0,y);const n=document.querySelectorAll(DQ)[i];if(n&&i>=0)n.focus({preventScroll:true})}
 function pageReceipts(){
  if(ui.sub==='print'||ui.sub==='sms'){const r=S.receipts.find(x=>x.id===ui.id);if(r)return ui.sub==='print'?printPage(r):smsPage(r)}
  if(ui.sub==='printmany')return rcPrintManyPage();
@@ -5149,9 +5150,30 @@ function pageApprovals(){S.apr=S.apr||{};const l=aprPending(),own=isOwner();
 function winRisk(){const t=$('a_ticket')?+$('a_ticket').value:0,g=G(F.aucGroup);if(!t||!g)return'';const e=enrollOf(g.id,t);if(!e||e.pid==='CO')return'';const L=ledger(g,t),sc=scPerson(e.pid),br=osBroken().filter(x=>x.c.pid===e.pid).length,oth=[];S.groups.forEach(x=>enrollsOf(x.id).forEach(y=>{if(y.pid===e.pid&&!(x.id===g.id&&y.ticket==t)){const M2=ledger(x,y.ticket);if(M2&&M2.balance>0.5)oth.push(x.name+' / '+y.ticket+' '+inr(M2.balance))}}));
  const w=[];if(L&&L.balance>0.5)w.push('owes '+inr(L.balance)+' on this ticket');if(sc&&sc.score!=null&&sc.grade&&sc.grade[1]==='bad')w.push('payment score is '+sc.score+' ('+sc.grade[0]+')');if(br)w.push(br+' broken payment promise'+(br>1?'s':''));if(oth.length)w.push('also owes on '+oth.join(', '));
  return w.length?`<p class="warn" style="margin:6px"><b>Check before awarding:</b> ${esc(pnj(e))} ${esc(w.join('; '))}.</p>`:'<p class="good" style="margin:6px">No payment risk found for this winner.</p>'}
+/* dd/mm/yyyy in every date box. A browser draws <input type=date> in the computer's own format (mm/dd/yyyy on a US-English computer),
+   so each date box is turned into a text box that shows dd/mm/yyyy, with a calendar button at its right end.
+   Its .value is still yyyy-mm-dd, so the rest of the code works as before. Typing 15122023 fills in the slashes. */
+(()=>{const NV=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+ const show=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v.slice(8,10)+'/'+v.slice(5,7)+'/'+v.slice(0,4):String(v||'');
+ const conv=el=>{if(el._dmy)return;el._dmy=1;const iso=NV.get.call(el);el.type='text';el.classList.add('dmy');if(!el.placeholder)el.placeholder='dd/mm/yyyy';
+  el.inputMode='numeric';el.autocomplete='off';el.maxLength=10;
+  Object.defineProperty(el,'value',{configurable:true,get(){const t=NV.get.call(this).trim();return t?parsePasteDate(t):''},set(v){NV.set.call(this,show(v))}});NV.set.call(el,show(iso))};
+ const scan=r=>{if(r.querySelectorAll)r.querySelectorAll('input[type=date]').forEach(conv)};
+ new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType!==1)return;if(n.tagName==='INPUT'&&n.type==='date')conv(n);else scan(n)}))).observe(document.documentElement,{childList:true,subtree:true});
+ document.addEventListener('DOMContentLoaded',()=>scan(document));scan(document);
+ /* slashes while typing: 15 -> 15/, 15/12 -> 15/12/ */
+ document.addEventListener('input',e=>{const t=e.target;if(!t||!t._dmy||e.inputType!=='insertText')return;const v=NV.get.call(t);
+  if(/^\d{2}$/.test(v)||/^\d{2}\/\d{2}$/.test(v))NV.set.call(t,v+'/');else if(/^\d{8}$/.test(v))NV.set.call(t,v.slice(0,2)+'/'+v.slice(2,4)+'/'+v.slice(4))},true);
+ /* calendar button: a click on the right end opens the browser's own calendar */
+ let pk=null,pkFor=null;
+ document.addEventListener('click',e=>{const t=e.target;if(!t||!t._dmy||t.disabled||t.readOnly)return;const r=t.getBoundingClientRect();if(e.clientX<r.right-34)return;
+  if(!pk){pk=document.createElement('input');pk.type='date';pk._dmy=1;pk.tabIndex=-1;pk.setAttribute('aria-hidden','true');pk.style.cssText='position:fixed;opacity:0;width:1px;height:1px;padding:0;border:0;pointer-events:none';document.body.appendChild(pk);
+   pk.addEventListener('change',()=>{const el=pkFor;if(!el||!pk.value)return;el.value=pk.value;el._typ=0;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))})}
+  pkFor=t;pk.style.left=r.left+'px';pk.style.top=r.bottom+'px';NV.set.call(pk,t.value||'');if(t.min)pk.min=t.getAttribute('min');else pk.removeAttribute('min');if(t.getAttribute('max'))pk.max=t.getAttribute('max');else pk.removeAttribute('max');
+  try{pk.showPicker()}catch(x){t.focus()}},true)})();
 /* typing in a date box: wait until the person has finished before the page redraws */
 (()=>{const PD=new Set(),flush=t=>{if(!t||!t._pend)return;t._pend=0;t._typ=0;PD.delete(t);t._re=1;try{t.dispatchEvent(new Event('change',{bubbles:true}))}finally{t._re=0}};
- const isD=t=>t&&t.tagName==='INPUT'&&t.type==='date';
+ const isD=t=>t&&t.tagName==='INPUT'&&(t.type==='date'||t._dmy);
  document.addEventListener('keydown',e=>{const t=e.target;if(!isD(t))return;if(e.key==='Enter'){flush(t);return}if(e.key==='Tab'||e.ctrlKey||e.metaKey||e.altKey)return;t._typ=1},true);
  document.addEventListener('change',e=>{const t=e.target;if(isD(t)&&t._typ&&!t._re){e.stopImmediatePropagation();t._pend=1;PD.add(t)}},true);
  document.addEventListener('input',e=>{const t=e.target;if(isD(t)&&t._typ&&!t._re){e.stopImmediatePropagation()}},true);
@@ -5495,7 +5517,7 @@ function parsePasteDate(t){t=String(t||'').trim();let m,d,mo,y;const MN=['jan','
  else return '';
  if(!(mo>=1&&mo<=12&&d>=1&&d<=31&&y>=1900&&y<=2200))return '';const dt=new Date(y,mo-1,d);if(dt.getMonth()!==mo-1)return '';
  return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
-document.addEventListener('paste',e=>{const el=e.target;if(!el||el.tagName!=='INPUT'||el.type!=='date')return;
+document.addEventListener('paste',e=>{const el=e.target;if(!el||el.tagName!=='INPUT'||(el.type!=='date'&&!el._dmy))return;
  const txt=(e.clipboardData||window.clipboardData).getData('text'),v=parsePasteDate(txt);e.preventDefault();
  if(!v){note('Could not read "'+String(txt).trim().slice(0,30)+'" as a date. Paste it like 15/12/2023.','bad');return}
  el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))},true);
