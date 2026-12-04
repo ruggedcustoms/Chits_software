@@ -220,6 +220,9 @@ function draw(){let h='';const mem=V.who==='member';
   <label class="rem"><input type="checkbox" id="rem" ${V.remember?'checked':''} onchange="V.remember=this.checked"> Remember me on this device</label>
   ${goBtn(['Sign in','Signing in…'],V.busy)}</form>
   <div class="help">${I.info}<span>${mem?'Forgot your password? Ask the office for a new one.':'Forgot your password? Ask the owner.'} Use "Remember me" only on your own phone or office computer.</span></div>`;
+ else if(V.step==='ok')h=`<h1>Signed in</h1><p class="sub">Welcome, ${esc(V.user)}.</p>
+  <div class="help" style="margin:0 0 14px">${I.info}<span>If your browser asks <b>"Save password?"</b>, choose <b>Save</b>. Next time it fills in your password for you. This screen is shown only the first time on this ${V.kind==='staff'?'computer':'phone or computer'}.</span></div>
+  <button class="go" id="go" onclick="openApp()">${V.kind==='staff'?'Continue to the office':'Continue to my chits'}${I.arrow}</button>`;
  else h=`<h1>Choose your own password</h1><p class="sub">You signed in with a temporary password. Choose your own to go on.</p>${errBox()}
   <form id="pf" method="post" action="#" onsubmit="event.preventDefault();setPw()"><input type="text" name="username" autocomplete="username" value="${esc(V.user)}" hidden>
   <label for="n1">New password</label>${pwBox('n1','new-password',V.kind!=='staff')}
@@ -230,7 +233,7 @@ function draw(){let h='';const mem=V.who==='member';
  $('app').innerHTML=h;
  // while signing in, keep the typed password in the boxes, so Safari and Firefox see it and offer to save it
  if(V.busy&&V.step==='login'&&$('p'))$('p').value=V.pw||'';if(V.busy&&V.step==='pw'&&$('n1')){$('n1').value=V.np||'';$('n2').value=V.np||''}
- const f=V.step==='code'?$('c'):V.step==='login'?($('u').value?$('p'):$('u')):$('n1');if(f&&!V.busy)f.focus()}
+ const f=V.step==='code'?$('c'):V.step==='login'?($('u').value?$('p'):$('u')):V.step==='ok'?$('go'):$('n1');if(f&&!V.busy)f.focus()}
 
 async function brand(code){try{const r=await fetch('/api/brand?co='+encodeURIComponent(code));if(r.ok){V.brand=await r.json();const st=document.documentElement.style;
   if(V.brand.color){st.setProperty('--brand',V.brand.color);st.setProperty('--on',onColor(V.brand.color));const m=document.querySelector('meta[name=theme-color]');if(m)m.content=V.brand.color}
@@ -259,8 +262,15 @@ async function setPw(){const a=$('n1').value,b=$('n2').value;V.np=a;
 // Hand the session to the office software or the member app, the way their own sign-in pages keep it.
 // The browser is asked to save the username and password; it asks the person first ("Save password?" in Chrome, Edge and Android;
 // Safari and Firefox offer it from the filled form). "Remember me" only keeps the username in the box.
-async function enter(){const co=V.co||CO;
- if(window.PasswordCredential&&navigator.credentials){try{await Promise.race([navigator.credentials.store(new PasswordCredential({id:V.user,password:V.pw,name:V.user})),new Promise(r=>setTimeout(r,8000))])}catch(e){}}
+// Chrome shows its "Save password?" question on this page, and it would vanish if the page moved on at once; so the first time a
+// person signs in on a device the page stops on a short "Signed in" screen (the sign-in form is gone, which Chrome also takes as a
+// successful sign-in) until they press Continue. After that the browser fills the password in and the screen is not shown again.
+async function enter(){const co=V.co||CO,k='cm-pw-offered-'+String(co).toLowerCase()+'-'+String(V.user).toLowerCase();
+ if(window.PasswordCredential&&navigator.credentials&&!ls.get(k)){ls.set(k,'1');V.step='ok';V.busy=false;V.err='';draw();
+  try{await navigator.credentials.store(new PasswordCredential({id:V.user,password:V.pw,name:V.user}))}catch(e){}
+  return}
+ openApp()}
+function openApp(){const co=V.co||CO;
  if(V.kind==='staff'){ls.set('cm-token',V.token);ls.set('cm-company',co);ls.set('cm-token-co',co);ls.set('cm-mode','online');location.replace('/apps/office.html?co='+encodeURIComponent(co))}
  else{ls.set('cm-member-token',V.token);ls.set('cm-member-co',co);ls.set('cm-member-token-co',co);location.replace('/apps/member.html?co='+encodeURIComponent(co))}}
 
