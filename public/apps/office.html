@@ -5172,7 +5172,11 @@ function winRisk(){const t=$('a_ticket')?+$('a_ticket').value:0,g=G(F.aucGroup);
   pkFor=t;pk.style.left=r.left+'px';pk.style.top=r.bottom+'px';NV.set.call(pk,t.value||'');if(t.min)pk.min=t.getAttribute('min');else pk.removeAttribute('min');if(t.getAttribute('max'))pk.max=t.getAttribute('max');else pk.removeAttribute('max');
   try{pk.showPicker()}catch(x){t.focus()}},true)})();
 /* typing in a date box: wait until the person has finished before the page redraws */
-(()=>{const PD=new Set(),flush=t=>{if(!t||!t._pend)return;t._pend=0;t._typ=0;PD.delete(t);t._re=1;try{t.dispatchEvent(new Event('change',{bubbles:true}))}finally{t._re=0}};
+(()=>{const FQ='input:not([aria-hidden]),select,textarea,button,a[href]',
+ /* the page redraws after a date is entered; keep the cursor where the person moved it (Tab to the next box), not back in the date box */
+ flush=t=>{if(!t||!t._pend)return;t._pend=0;t._typ=0;PD.delete(t);const a=document.activeElement,go=a&&a!==t&&a!==document.body?a:null,all=go?[...document.querySelectorAll(FQ)]:[],gi=go?all.indexOf(go):-1;
+  t._re=1;try{t.dispatchEvent(new Event('change',{bubbles:true}))}finally{t._re=0}
+  if(go&&(!go.isConnected||document.activeElement!==go)){const n=go.isConnected?go:(go.id&&document.getElementById(go.id))||(gi>=0?document.querySelectorAll(FQ)[gi]:null);if(n&&n.focus)n.focus({preventScroll:true})}},PD=new Set();
  const isD=t=>t&&t.tagName==='INPUT'&&(t.type==='date'||t._dmy);
  document.addEventListener('keydown',e=>{const t=e.target;if(!isD(t))return;if(e.key==='Enter'){flush(t);return}if(e.key==='Tab'||e.ctrlKey||e.metaKey||e.altKey)return;t._typ=1},true);
  document.addEventListener('change',e=>{const t=e.target;if(isD(t)&&t._typ&&!t._re){e.stopImmediatePropagation();t._pend=1;PD.add(t)}},true);
