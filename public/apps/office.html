@@ -5477,6 +5477,14 @@ function dataFixes(){S.fixes=S.fixes||[];const nm=x=>low(x).replace(/\s+/g,'');
   subT('sub-jp13-t33',33,'rqrkjirk6b','n5wa4ni6h0','2025-06-19',['5yoqmbqxx9','18s3slk0mi','5bpkwj20mj','t51ujmsh0z','q6vlyueh11','zbnkc08h12','no1utloh19','w9va4zoh1c'],'Cancelled; MUNNANJU.V took the ticket over');
   subT('sub-jp13-t34',34,'rqrkjirk6b','vyv2yky6vg','2025-07-11',['ss4kth21pt','2a6sm5q0mi','stzpmma0mj','y6tdh09h0z','d0z4es4h11','bqhu91eh12','j25zn9ih19','hmmcbwsh1c'],'Cancelled; BHASKARACHAR SHARAVATHI.R took the ticket over');
   subT('sub-jp13-t36',36,'lwmr9ph2pd','s1jldzj6vg','2023-12-13',['56xa4y0rw9','ng3iq1t0mh'],'Cancelled; SHIVA KUMAR.O.S took the ticket over')}}
+ /* 04-12-2026, told by the owner: the receipts of 31-12-2024 on JP-13 tickets 33 and 34 (₹17,810 each, cheque 875063) were MAS Traders' cheque, which bounced.
+    Give them back to MAS Traders under his cancelled tickets (CRF 6, CRF 7) and mark them dishonoured, so they count for no one. */
+ {const g=S.groups.find(x=>x.name==='JP-13');
+ if(g&&!S.fixes.includes('jp13-chq875063')){S.fixes.push('jp13-chq875063');const done=[];
+  [['rz2qv2sh1a',33],['37250vdh1a',34]].forEach(([id,t])=>{const r=S.receipts.find(x=>x.id===id),c=S.cancels.find(x=>x.gid===g.id&&x.ticket==t&&x.pid==='rqrkjirk6b');
+   if(!r||!c||(r.settled&&r.settled!==c.id))return;r.pid=c.pid;r.settled=c.id;r.dis=true;r.chqSt={s:'Dishonoured',date:r.date,acct:(r.chqSt&&r.chqSt.acct)||'',charge:0,by:'Owner (data fix)'};done.push(rcNo(r)+' (ticket '+t+')')});
+  if(done.length){log('JP-13: cheque 875063 receipts '+done.join(', ')+' given back to MAS Traders under his cancelled tickets and marked dishonoured');save()}
+  FIXMSG=(FIXMSG?FIXMSG+' ':'')+(done.length?'JP-13: the ₹17,810 receipts of 31-12-2024 (cheque 875063) on ticket'+(done.length>1?'s 33 and 34':' '+done[0])+' are now MAS Traders\', marked as a bounced cheque. They no longer show for the new subscribers.':'JP-13: the cheque 875063 receipts were not changed (not found or already moved).')}}
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */
