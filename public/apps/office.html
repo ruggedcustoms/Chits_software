@@ -5571,6 +5571,15 @@ function dataFixes(){S.fixes=S.fixes||[];const nm=x=>low(x).replace(/\s+/g,'');
   S.receipts=S.receipts.filter(x=>!ids.has(x.id));S.fixKept=S.fixKept||{};S.fixKept['del-hp24-0219']=JSON.parse(JSON.stringify(L));S.fixes.push('del-hp24-0219');
   if(L.length)log('Deleted '+L.length+' HP-24 receipts dated 19-02-2024 (not from advance receipts): '+L.map(r=>rcNo(r)).join(', '));save();
   FIXMSG=(FIXMSG?FIXMSG+' ':'')+(L.length?'HP-24: '+L.length+' receipt'+(L.length>1?'s':'')+' dated 19-02-2024 deleted ('+inr(L.reduce((q,r)=>q+num(r.amount),0))+', tickets '+[...new Set(L.map(r=>r.ticket))].sort((a,b)=>a-b).join(', ')+').'+(kept?' The '+kept+' adjustments from advance receipts on that date are kept.':''):'HP-24: no receipts dated 19-02-2024 other than advance adjustments were found.')}}
+ /* 05-12-2026, told by the owner: L-2 auction 1 (05-04-2018, ticket 18, MATRIX TECHNOLOGIES INC.) was bid at ₹6,25,000, not ₹1,25,000.
+    Confirmed by the data: its prize payment of 22-05-2018 was ₹18,60,000 (25,00,000 - 6,25,000 - 15,000 GST), and members paid ₹21,95,600,
+    which only adds up with the ₹20,000 dividend of a ₹6,25,000 bid (installment 1 = ₹80,000). */
+ {const g=S.groups.find(x=>low(x.name).replace(/\s+/g,'')==='l-2'),a=g&&S.auctions.find(x=>x.gid===g.id&&+x.no===1);
+ if(a&&!S.fixes.includes('l2-auc1-bid')){S.fixes.push('l2-auc1-bid');let msg;
+  if(num(a.bid)===125000&&+a.ticket===18){a.bid=625000;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net});
+   log('L-2 auction 1 (ticket 18): bid corrected from ₹1,25,000 to ₹6,25,000 (dividend '+inr(a.div)+', installment '+inr(a.net)+')');msg='L-2 auction 1 (ticket 18): bid corrected to ₹6,25,000; dividend '+inr(a.div)+', installment 1 is now '+inr(a.net)+'.'}
+  else msg='L-2 auction 1: bid not changed, it is already '+inr(a.bid)+'.';
+  save();FIXMSG=(FIXMSG?FIXMSG+' ':'')+msg}}
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */
