@@ -5161,6 +5161,33 @@ function pageApprovals(){S.apr=S.apr||{};const l=aprPending(),own=isOwner();
 function winRisk(){const t=$('a_ticket')?+$('a_ticket').value:0,g=G(F.aucGroup);if(!t||!g)return'';const e=enrollOf(g.id,t);if(!e||e.pid==='CO')return'';const L=ledger(g,t),sc=scPerson(e.pid),br=osBroken().filter(x=>x.c.pid===e.pid).length,oth=[];S.groups.forEach(x=>enrollsOf(x.id).forEach(y=>{if(y.pid===e.pid&&!(x.id===g.id&&y.ticket==t)){const M2=ledger(x,y.ticket);if(M2&&M2.balance>0.5)oth.push(x.name+' / '+y.ticket+' '+inr(M2.balance))}}));
  const w=[];if(L&&L.balance>0.5)w.push('owes '+inr(L.balance)+' on this ticket');if(sc&&sc.score!=null&&sc.grade&&sc.grade[1]==='bad')w.push('payment score is '+sc.score+' ('+sc.grade[0]+')');if(br)w.push(br+' broken payment promise'+(br>1?'s':''));if(oth.length)w.push('also owes on '+oth.join(', '));
  return w.length?`<p class="warn" style="margin:6px"><b>Check before awarding:</b> ${esc(pnj(e))} ${esc(w.join('; '))}.</p>`:'<p class="good" style="margin:6px">No payment risk found for this winner.</p>'}
+/* pick-from-list boxes (<input list=…>): the browser's own drop-down filters a long list badly (2,000+ members), so the
+   software shows its own: it matches the typed words in any order, with or without dots (manju.h.c = manju h c = manjuhc),
+   and member numbers or mobiles; best matches first. Choosing one fills the box and fires input/change as before. */
+(()=>{const nz=t=>String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(),cache=new WeakMap();let box=null,cur=null,hi=-1,items=[];
+ const opts=dl=>{let c=cache.get(dl);if(!c||c.n!==dl.options.length){c={n:dl.options.length,a:[...dl.options].map((o,i)=>{const v=o.value,w=nz(v+' '+(o.label&&o.label!==v?o.label:''));return{v,w:' '+w,c:w.replace(/ /g,''),i}})};cache.set(dl,c)}return c.a};
+ const find=(dl,q)=>{const all=opts(dl),t=nz(q),qc=t.replace(/ /g,'');if(!qc)return all.slice(0,150);const tk=t.split(' '),out=[];
+  for(const o of all){let sc=-1;if(o.c.startsWith(qc)||o.w.includes(' '+t))sc=0;else if(o.c.includes(qc))sc=1;else if(tk.every(k=>o.w.includes(' '+k)))sc=2;if(sc>=0)out.push([sc,o])}
+  return out.sort((a,b)=>a[0]-b[0]||a[1].i-b[1].i).slice(0,150).map(x=>x[1])};
+ const close=()=>{if(box)box.remove();box=null;cur=null;items=[];hi=-1};
+ const place=()=>{if(!box||!cur)return;const r=cur.getBoundingClientRect(),below=innerHeight-r.bottom;box.style.left=Math.max(4,r.left)+'px';box.style.width=Math.max(r.width,260)+'px';box.style.maxWidth=(innerWidth-8)+'px';
+  if(below<200&&r.top>below){box.style.top='';box.style.bottom=(innerHeight-r.top+2)+'px';box.style.maxHeight=Math.min(340,r.top-8)+'px'}else{box.style.bottom='';box.style.top=(r.bottom+2)+'px';box.style.maxHeight=Math.min(340,below-8)+'px'}};
+ const mark=()=>{if(!box)return;[...box.children].forEach((d,i)=>{d.style.background=i===hi?'var(--soft)':''});const d=box.children[hi];if(d&&d.scrollIntoView)d.scrollIntoView({block:'nearest'})};
+ const choose=o=>{const el=cur;if(!el)return;close();el.value=o.v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))};
+ const show=el=>{const dl=document.getElementById(el.dataset.dl);if(!dl){close();return}cur=el;items=find(dl,el.value===el.dataset.dlv?'':el.value);
+  if(!box){box=document.createElement('div');box.setAttribute('role','listbox');box.style.cssText='position:fixed;z-index:10000;overflow:auto;background:var(--panel,#fff);color:var(--ink,#111);border:1px solid var(--line,#ccc);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:.95rem';
+   box.addEventListener('mousedown',e=>e.preventDefault());box.addEventListener('click',e=>{const d=e.target.closest('[data-i]');if(d)choose(items[+d.dataset.i])});document.body.appendChild(box)}
+  box.innerHTML=items.length?items.map((o,i)=>`<div data-i="${i}" role="option" style="padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--line,#eee);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(o.v)}</div>`).join(''):'<div style="padding:8px 12px;color:var(--mute,#777)">No match</div>';
+  hi=items.length&&el.value&&el.value!==el.dataset.dlv?0:-1;mark();place()};
+ const prep=el=>{if(!el||el.tagName!=='INPUT')return null;if(!el.dataset.dl&&el.getAttribute('list')){el.dataset.dl=el.getAttribute('list');el.removeAttribute('list')}return el.dataset.dl?el:null};
+ document.addEventListener('focusin',e=>{const el=prep(e.target);if(el&&!el.disabled&&!el.readOnly){el.dataset.dlv=el.value;show(el)}});
+ document.addEventListener('mousedown',e=>{const el=prep(e.target);if(el&&cur!==el&&!el.disabled&&!el.readOnly){el.dataset.dlv=el.value;setTimeout(()=>show(el),0)}},true);
+ document.addEventListener('input',e=>{const el=prep(e.target);if(el&&el===document.activeElement)show(el)});
+ document.addEventListener('focusout',e=>{if(e.target===cur)setTimeout(()=>{if(cur&&document.activeElement!==cur)close()},120)});
+ document.addEventListener('keydown',e=>{const el=e.target;if(!box||el!==cur)return;
+  if(e.key==='ArrowDown'){e.preventDefault();hi=Math.min(items.length-1,hi+1);mark()}else if(e.key==='ArrowUp'){e.preventDefault();hi=Math.max(0,hi-1);mark()}
+  else if(e.key==='Enter'&&hi>=0&&items[hi]){e.preventDefault();e.stopPropagation();choose(items[hi])}else if(e.key==='Escape'){close()}},true);
+ addEventListener('scroll',e=>{if(box&&e.target!==box&&!(box.contains&&box.contains(e.target)))place()},true);addEventListener('resize',place)})();
 /* dd/mm/yyyy in every date box. A browser draws <input type=date> in the computer's own format (mm/dd/yyyy on a US-English computer),
    so each date box is turned into a text box that shows dd/mm/yyyy, with a calendar button at its right end.
    Its .value is still yyyy-mm-dd, so the rest of the code works as before. Typing 15122023 fills in the slashes. */
