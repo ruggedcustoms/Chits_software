@@ -210,6 +210,8 @@ const M=k=>(S.masters&&S.masters[k])||MDEF[k];
 const RADJ=['B.P.Adj.','Bid Adv.','Transfer','Agent Commission','Cancelled Adj.','Gen. Adjust','Daily Adj.','Future Amt Adj.','Adv.Rct.Adj','Advance receipt adjustment'];
 const isAdvAdj=m=>m==='Advance receipt adjustment'||m==='Adv.Rct.Adj';
 const RMODES=['Cash','Cheque','D.D.','RTGS/NEFT','UPI','Card'].concat(RADJ);
+/* bank modes need the cheque / DD / UTR number */
+const BANKM=['Cheque','D.D.','DD','RTGS/NEFT','NEFT/RTGS','UPI','Card'],noRefMsg=m=>m==='Cheque'||m==='D.D.'?'Enter the cheque / DD number.':'Enter the '+m+' reference (UTR / transaction) number.';
 const rModeOpts=cur=>(cur&&!RMODES.includes(cur)?RMODES.concat([cur]):RMODES).map(x=>`<option${x===cur?' selected':''}>${esc(x)}</option>`).join('');
 const isAdjMode=m=>RADJ.includes(m)||m==='Advance receipt adjustment'||m==='Future receipt adjustment';
 /* as in the old software: money taken before enrolment (Advance receipts, page 'future', S.future) is held in ADVANCE SUBSCRIPTION COLLECTION and adjusted out of it;
@@ -1590,7 +1592,7 @@ function dInfo(){const g=G(F.dGroup),el=$('dinfo');if(!el)return;if(!g){el.inner
  if(q){q.innerHTML=[['1 day',inst],['2 days',inst*2],['5 days',inst*5],...(arr>0?[['Arrears',arr]]:[])].map(([l,v])=>`<button class="btn g sm" onclick="$('d_amt').value=${Math.round(v*100)/100};$('d_amt').focus()">${l} (${inr(v)})</button>`).join('')}}
 function dSave(print){const g=G(F.dGroup),t=+$('d_ticket').value,e=g&&enrollOf(g.id,t),amt=num($('d_amt').value),date=$('d_date').value;
  if(!g)return err('Select the chit group.');if(!e||e.pid==='CO')return err('Choose a ticket.');if(!date)return err('Enter the receipt date.');if(!(amt>0))return err('Enter the receipt amount.');
- const mode=$('d_mode').value,cq=/cheque|dd/i.test(mode);if(cq&&!$('d_cno').value.trim())return err('Enter the cheque / DD number.');
+ const mode=$('d_mode').value,cq=/cheque|dd/i.test(mode);if((cq||BANKM.includes(mode))&&!$('d_cno').value.trim())return err(cq?'Enter the cheque / DD number.':noRefMsg(mode));
  const r={id:uid(),no:++S.seq.r,date,mode,gid:g.id,ticket:t,pid:e.pid,tr:$('d_tr').value.trim(),trDate:'',agent:$('d_agent').value,amount:amt,penalty:0,enrolFee:0,bankCharge:0,otherCharge:0,reason:'',
   chq:{no:$('d_cno').value.trim(),bank:$('d_cbank').value.trim(),date:$('d_cdate').value,place:$('d_cplace').value.trim()},cancel:false,insts:[],daily:true,debit:$('d_debit').value};
  S.receipts.push(rcFy(r));log('Daily receipt '+rcNo(r)+': '+inr(amt)+' ticket '+t+' of '+g.name);save();
@@ -1660,7 +1662,7 @@ function fPick(v,fin){const m=S.persons.find(p=>pTxt(p)===v);
 function fMode(){const m=($('f_mode')||{}).value||'',c=$('f_chq'),d=$('f_debit');if(c){c.hidden=!m||m==='Cash';c.style.display=c.hidden?'none':''}if(d&&S.bankAccts.length)d.value=m==='Cash'?'':(modeBankAny(m)||d.value||S.bankAccts[0].id)}
 function fNet(){const e=$('f_net');if(e)e.value=Math.round((num($('f_amt').value)-num(($('f_bc')||{}).value)-num(($('f_oc')||{}).value))*100)/100}
 function fSave(print){const pid=$('f_pid').value,amt=num($('f_amt').value),date=$('f_date').value,mode=$('f_mode').value,cq=/cheque|dd/i.test(mode);
- if(!pid)return err('Pick the subscriber from the list.');if(!date)return err('Enter the receipt date.');if(!(amt>0))return err('Enter the receipt amount.');if(cq&&!$('f_cno').value.trim())return err('Enter the cheque / DD number.');
+ if(!pid)return err('Pick the subscriber from the list.');if(!date)return err('Enter the receipt date.');if(!(amt>0))return err('Enter the receipt amount.');if((cq||BANKM.includes(mode))&&!$('f_cno').value.trim())return err(cq?'Enter the cheque / DD number.':noRefMsg(mode));
  const bc=num(($('f_bc')||{}).value),oc=num(($('f_oc')||{}).value);if(bc<0||oc<0)return err('Charges cannot be less than zero.');if(bc+oc>=amt)return err('The charges are more than the amount received.');
  const ed=F.fEdit&&S.future.find(x=>x.id===F.fEdit);if(ed){{const lm=lockMsg(ed.date)||lockMsg(date);if(lm)return err(lm)}
   const used=fAdjd(ed)+fRefT(ed);if(amt-bc-oc<used-0.005)return err('Already adjusted or refunded '+inr(used)+' from F'+ed.no+'. The amount less charges cannot be less than that.');if(fAdjd(ed)>0.005&&pid!==ed.pid)return err('F'+ed.no+' is already adjusted, so the subscriber cannot be changed.');
@@ -1725,7 +1727,7 @@ function avInfo(){const g=G(F.avGroup),el=$('avinfo');if(!el)return;avMode();con
  <tr><td>${arr>0?'Arrears':'Advance already held'}</td><td class="${arr>0?'bad':'good'}"><b>${inr(arr>0?arr:adv)}</b></td></tr></table>${arr>0?'<p class="muted" style="margin:8px 0 0">Arrears are cleared first. Only the amount above them becomes advance.</p>':''}`;
  if(q)q.innerHTML=[['1 installment',inst],['3 installments',inst*3],['6 installments',inst*6],...(left>0?[['All remaining',allRem]]:[])].filter(([l,v],i,a)=>v>0).map(([l,v])=>`<button class="btn g sm" onclick="$('av_amt').value=${Math.round(v*100)/100};$('av_amt').focus()">${l} (${inr(v)})</button>`).join('')}
 function avSave(print){const g=G(F.avGroup),t=+$('av_ticket').value,e=g&&enrollOf(g.id,t),amt=num($('av_amt').value),date=$('av_date').value,mode=$('av_mode').value,cq=/cheque|dd/i.test(mode);
- if(!g)return err('Select the chit group.');if(!e||e.pid==='CO')return err('Choose a ticket.');if(!date)return err('Enter the receipt date.');if(!(amt>0))return err('Enter the advance amount.');if(cq&&!$('av_cno').value.trim())return err('Enter the cheque / DD number.');
+ if(!g)return err('Select the chit group.');if(!e||e.pid==='CO')return err('Choose a ticket.');if(!date)return err('Enter the receipt date.');if(!(amt>0))return err('Enter the advance amount.');if((cq||BANKM.includes(mode))&&!$('av_cno').value.trim())return err(cq?'Enter the cheque / DD number.':noRefMsg(mode));
  const r={id:uid(),no:++S.seq.r,date,mode,gid:g.id,ticket:t,pid:e.pid,tr:$('av_tr').value.trim(),trDate:'',agent:$('av_agent').value,amount:amt,penalty:0,enrolFee:0,bankCharge:0,otherCharge:0,reason:$('av_note').value.trim()||'Future receipt',
   chq:{no:$('av_cno').value.trim(),bank:$('av_cbank').value.trim(),date:$('av_cdate').value,place:$('av_cplace').value.trim()},cancel:false,insts:[],advance:true,debit:$('av_debit').value};
  S.receipts.push(rcFy(r));log('Future receipt '+rcNo(r)+': '+inr(amt)+' ticket '+t+' of '+g.name);save();F.avDate=date;F.avLast=r.id;F.avGroup='';F.avTicket='';
@@ -2384,7 +2386,7 @@ function nextBankDay(d){const x=new Date((d||today())+'T00:00:00');do{x.setDate(
 function rCdepAuto(){const c=$('r_cdep'),d=$('r_date');if(c&&d&&d.value&&!c.dataset.man)c.value=nextBankDay(d.value)}
 function rSub(){if($('r_cbal'))setTimeout(rBal,0);const ch=num($('r_pen').value)+num($('r_enr').value)+num($('r_bnk').value)+num($('r_oth').value)+num($('r_inc').value);if($('r_chg'))$('r_chg').value=Math.round(ch*100)/100;$('r_sub').value=Math.round((num($('r_amt').value)-ch)*100)/100}
 function saveReceipt(mode){const g=G(F.rcpGroup);if(!g)return err('Select the chit group.');const t=+$('r_ticket').value,e=enrollOf(g.id,t),amt=num($('r_amt').value);
- if(!e)return err('Choose a ticket.');if(!$('r_date').value)return err('Enter the receipt date.');{const lm=lockMsg($('r_date').value);if(lm)return err(lm)}if(amt<=0)return err('Enter the receipt amount.');
+ if(!e)return err('Choose a ticket.');if(!$('r_date').value)return err('Enter the receipt date.');{const lm=lockMsg($('r_date').value);if(lm)return err(lm)}if(amt<=0)return err('Enter the receipt amount.');if(BANKM.includes($('r_mode').value)&&!$('r_cno').value.trim()){$('r_cno').focus();return err(noRefMsg($('r_mode').value))}
  const i1=num(($('r_if')||{}).value),i2=num(($('r_it')||{}).value);if(i1&&i2<i1)return err('The installments "TO" number must be the same or after the first.');
  let bpFrom='';if($('r_mode').value==='B.P.Adj.'){const sv=($('r_bpsrc')||{}).value,b=sv?bpBal(0,0,'',sv):bpBal(g.id,t);if(!b)return err('Choose the prize to adjust from.');if(amt>b.bal+0.5)return err('Only '+inr(Math.max(0,b.bal))+' of the prize is still payable to adjust.');bpFrom=b.a.id}
  let fSrc=null;if(isAdvAdj($('r_mode').value)){fSrc=(S.future||[]).find(f=>f.id===(($('r_fsrc')||{}).value||''));if(!fSrc)return err('Choose the advance receipt to adjust from.');if(amt>fBal(fSrc)+0.005)return err('Only '+inr(fBal(fSrc))+' is left to adjust on advance receipt F'+fSrc.no+'.')}
@@ -2542,7 +2544,7 @@ function saveEditRc(){const r=S.receipts.find(x=>x.id===F.rEdit);if(!r)return;co
  {const lm=lockMsg(r.date)||lockMsg(d);if(lm)return err(lm)}
  const g0=G(r.gid)||{},insTxt=String($('re_ins').value||'').trim(),ins=insTxt?[...new Set(insTxt.split(/[^0-9]+/).filter(Boolean).map(Number))].sort((x,y)=>x-y):[];
  if(ins.some(k=>k<1||k>num(g0.n)))return err('Installment numbers must be between 1 and '+g0.n+'.');
- const dbt=($('re_debit')||{}).value||'',md=$('re_mode').value,n=Object.assign({},r,{debit:isAdjMode(md)||md==='B.P.Adj.'?'':dbt,date:d,mode:md,amount:amt,penalty:num($('re_pen').value),enrolFee:num($('re_enr').value),bankCharge:num($('re_bnk').value),otherCharge:num($('re_oth').value),incCharge:num($('re_inc').value),reason:$('re_why').value,insts:ins,chq:Object.assign({},r.chq,{no:$('re_cno').value,bank:$('re_cbank').value,date:$('re_cdate').value,place:$('re_cplace').value})});
+ const dbt=($('re_debit')||{}).value||'',md=$('re_mode').value;if(BANKM.includes(md)&&!$('re_cno').value.trim())return err(noRefMsg(md));const n=Object.assign({},r,{debit:isAdjMode(md)||md==='B.P.Adj.'?'':dbt,date:d,mode:md,amount:amt,penalty:num($('re_pen').value),enrolFee:num($('re_enr').value),bankCharge:num($('re_bnk').value),otherCharge:num($('re_oth').value),incCharge:num($('re_inc').value),reason:$('re_why').value,insts:ins,chq:Object.assign({},r.chq,{no:$('re_cno').value,bank:$('re_cbank').value,date:$('re_cdate').value,place:$('re_cplace').value})});
  if(subOf(n)<0)return err('Penalty, fees and charges are more than the amount received.');
  if(n.mode==='B.P.Adj.'){const sv=($('re_bpsrc')||{}).value,b=sv?bpBal(0,0,r.id,sv):bpBal(r.gid,r.ticket,r.id);if(!b)return err('Choose the prize to adjust from.');if(amt>b.bal+0.5)return err('Only '+inr(Math.max(0,b.bal))+' of the prize is still payable to adjust.');n.bpFrom=b.a.id}else n.bpFrom='';
  const fL=r.fut&&(S.future||[]).find(x=>x.id===r.fut),fA=fL&&(fL.adj||[]).find(x=>x.rid===r.id);if(fA&&amt>fBal(fL)+num(fA.amt)+0.005)return err('Only '+inr(fBal(fL)+num(fA.amt))+' can be adjusted from advance receipt F'+fL.no+'.');
