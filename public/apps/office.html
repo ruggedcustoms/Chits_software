@@ -306,7 +306,7 @@ function ledger(g,t){
  const nx=g.divMode==='next',gn=num(g.n);
  const mk=(no,date,dv)=>{const ps=wonNo!=null&&no>wonNo;let div=dv,due=inst-dv;if(ps&&g.psPays==='full'){due=inst;div=0}return{no,date,div,due:Math.round(due*100)/100,ps,paid:0}};
  /* "From the next month": installment 1 is paid at the start with no auction; the auction of month k sets installment k+1 (its due date and dividend) */
- let rows;if(nx){rows=[];if(as.length||(g.start&&g.start<=today()))rows.push(mk(1,g.start||(as[0]&&as[0].date)||'',0));as.forEach(a=>{if(a.no+1<=gn)rows.push(mk(a.no+1,a.dueDate||a.date,a.div))})}
+ let rows;if(nx){rows=[];if(as.length||(g.start&&g.start<=today()))rows.push(mk(1,g.start||(as[0]&&as[0].date)||'',0));as.forEach(a=>{if(a.no+1>gn)return;/* due from the next auction (as the old software): its due date, else the planned next auction date */const nb=as.find(b=>+b.no===+a.no+1);let dd=nb?(nb.dueDate||nb.date):(a.nextDate||'');if(!dd)try{dd=iso(schedDate(g,a.no+1))}catch(x){dd=''}rows.push(mk(a.no+1,dd||a.dueDate||a.date,a.div))})}
  else rows=as.map(a=>mk(a.no,a.dueDate||a.date,a.div));
  const pool=[],totalPaid=rs.reduce((s,r)=>s+subOf(r),0);
  rs.forEach(r=>{let amt=subOf(r);(r.insts||[]).slice().sort((a,b)=>a-b).forEach(k=>{const row=rows.find(x=>x.no===k);if(!row)return;const x=Math.min(amt,row.due-row.paid);if(x>0){row.paid+=x;(row.pays=row.pays||[]).push({amt:x,date:r.date,rid:r.id});amt-=x}});if(amt>0.0001)pool.push({amt,date:r.date,rid:r.id})});
@@ -322,7 +322,9 @@ function ledger(g,t){
  pen=Math.round(pen*100)/100;const penPaid=rs.reduce((s,r)=>s+num(r.penalty),0);
  const totalDue=rows.reduce((s,r)=>s+r.due,0);
  const enrolPaid=rs.reduce((s,r)=>s+num(r.enrolFee),0);
- return{e,rows,totalDue,totalPaid,balance:Math.round((totalDue-totalPaid)*100)/100,advance:Math.round(poolLeft*100)/100,penAccrued:pen,penPaid,penDue:Math.max(0,Math.round((pen-penPaid)*100)/100),penRows,enrolDue:Math.max(0,num(g.enrolFee)-enrolPaid),ps:wonNo!=null,wonNo}}
+ /* balance = only installments already due today; ones set but not yet due (next month's) are "upcoming" and can be paid ahead */
+ const dueNow=rows.reduce((s,r)=>s+(!r.date||r.date<=td?r.due:0),0),b0=totalDue-totalPaid,bal=b0<0?b0:Math.min(b0,Math.max(0,dueNow-totalPaid));
+ return{e,rows,totalDue,totalPaid,balance:Math.round(bal*100)/100,upcoming:Math.round((b0<0?0:b0-bal)*100)/100,advance:Math.round(poolLeft*100)/100,penAccrued:pen,penPaid,penDue:Math.max(0,Math.round((pen-penPaid)*100)/100),penRows,enrolDue:Math.max(0,num(g.enrolFee)-enrolPaid),ps:wonNo!=null,wonNo}}
 function tstat(g,t){const e=enrollOf(g.id,t);if(!e)return['Vacant','mute'];if(e.pid==='CO')return['Company','mute'];return wonAuction(g.id,t)?['PS','ps']:['NPS','nps']}
 const pill=(t,c)=>`<span class="pill ${c||''}">${esc(t)}</span>`;
 function gstatus(g){const n=auctionsOf(g.id).length;if(g.closed)return['Closed','mute'];if(n>=num(g.n))return['Completed','good'];if(n>0)return['Running','nps'];if(g.start>today())return['Not started','mute'];
@@ -5275,10 +5277,10 @@ const BMT={rem:['Payment reminder','Dear {name},\nThis is a gentle reminder from
  grt:['Greetings','Dear {name},\nWishing you and your family a very happy and prosperous festival from all of us at {company}.']};
 function bmRecips(){const b=ut().bm||(ut().bm={aud:'due',gid:'',tpl:'rem',txt:BMT.rem[1],sub:''}),gs=b.gid?[G(b.gid)].filter(Boolean):S.groups,m=new Map;
  if(b.aud==='agent'){S.persons.filter(p=>(p.roles||[]).includes('agent')).forEach(p=>m.set(p.id,{p,due:0,gr:[]}))}
- else gs.forEach(g=>enrollsOf(g.id).forEach(e=>{if(e.pid==='CO'||!P(e.pid))return;const L=ledger(g,e.ticket);if(!L)return;let r=m.get(e.pid);if(!r){r={p:P(e.pid),due:0,gr:[],ps:false,nps:false};m.set(e.pid,r)}
-  if(L.balance>0.5)r.due+=L.balance;if(!r.gr.includes(g.name))r.gr.push(g.name);if(L.ps)r.ps=true;else r.nps=true}));
- let l=[...m.values()];if(b.aud==='due')l=l.filter(r=>r.due>0.5);if(b.aud==='ps')l=l.filter(r=>r.ps);if(b.aud==='nps')l=l.filter(r=>r.nps&&!r.ps);
- return l.sort((a,c)=>(a.p.mno||0)-(c.p.mno||0))}
+ /* one row (and one message) per ticket */
+ else gs.forEach(g=>enrollsOf(g.id).forEach(e=>{if(e.pid==='CO'||!P(e.pid))return;const L=ledger(g,e.ticket);if(!L)return;m.set(g.id+':'+e.ticket,{p:P(e.pid),due:L.balance>0.5?L.balance:0,gr:[g.name+'/'+e.ticket],g,t:e.ticket,ps:!!L.ps,nps:!L.ps})}));
+ let l=[...m.values()];if(b.aud==='due')l=l.filter(r=>r.due>0.5);if(b.aud==='ps')l=l.filter(r=>r.ps);if(b.aud==='nps')l=l.filter(r=>r.nps);
+ return l.sort((a,c)=>(a.p.mno||0)-(c.p.mno||0)||(a.g?a.g.name:'').localeCompare(c.g?c.g.name:'')||(a.t||0)-(c.t||0))}
 function bmText(r,t){return t.replace(/\{name\}/g,r.p.name).replace(/\{mno\}/g,mno(r.p)).replace(/\{due\}/g,inr(r.due)).replace(/\{groups\}/g,r.gr.join(', ')).replace(/\{company\}/g,S.company||'our chit company').replace(/\{date\}/g,dmy(today()))}
 function pageBulkMsg(){const b=(bmRecips(),ut().bm),l=bmRecips(),wm=l.filter(r=>waNum(pmob(r.p)).length>=12),em=l.filter(r=>pmail(r.p));
  return utHead('Bulk messages','Prepare one message for many members. Each row has its own WhatsApp and email button that opens the message ready to send. Sending by SMS and fully automatic WhatsApp comes when the gateway is connected.')+`
@@ -5287,10 +5289,10 @@ function pageBulkMsg(){const b=(bmRecips(),ut().bm),l=bmRecips(),wm=l.filter(r=>
  <label class="f">Message type<select onchange="ut().bm.tpl=this.value;ut().bm.txt=BMT[this.value][1];render()">${Object.entries(BMT).map(([k,v])=>`<option value="${k}" ${b.tpl===k?'selected':''}>${v[0]}</option>`).join('')}</select></label>
  <label class="f w2">Email subject<input value="${esc(b.sub||BMT[b.tpl][0]+' - '+(S.company||''))}" oninput="ut().bm.sub=this.value"></label></div>
  <label class="f">Message. You can use {name} {mno} {due} {groups} {company} {date}<textarea rows="6" onchange="ut().bm.txt=this.value;render()">${esc(b.txt)}</textarea></label></div>
- <div class="card"><h2 style="margin-top:0">${l.length} member${l.length===1?'':'s'}</h2><p class="muted" style="margin-top:0">${wm.length} with a mobile number, ${em.length} with an email.</p>
+ <div class="card"><h2 style="margin-top:0">${l.length} ${b.aud==='agent'?'agent'+(l.length===1?'':'s'):'ticket'+(l.length===1?'':'s')+' ('+new Set(l.map(r=>r.p.id)).size+' members)'}</h2><p class="muted" style="margin-top:0">${wm.length} with a mobile number, ${em.length} with an email.</p>
  <div class="row"><button class="btn g" onclick="copyText(bmRecips().map(r=>pmob(r.p)).filter(Boolean).join(', '),'Mobile numbers copied.')">Copy all mobile numbers</button><button class="btn g" onclick="copyText(bmRecips().map(r=>pmail(r.p)).filter(Boolean).join(', '),'Email addresses copied.')">Copy all email addresses</button><button class="btn g" onclick="bmCsv()">Download list with messages</button></div>
- ${l.length?tbl(['Member','Mobile','Email','Due (₹)','Message',''],l.slice(0,200).map(r=>{const t=bmText(r,b.txt);return`<tr>${td(esc(pnn(r.p.id)))}${td(esc(pmob(r.p)))}${td(esc(pmail(r.p)))}${td(r.due>0.5?Math.round(r.due):'',1)}${td('<span class="muted">'+esc(t.slice(0,60))+'...</span>')}<td style="white-space:nowrap">${waNum(pmob(r.p)).length>=12?`<a class="btn sm" target="_blank" rel="noopener" style="text-decoration:none" href="https://wa.me/${waNum(pmob(r.p))}?text=${encodeURIComponent(t)}">WhatsApp</a> `:''}${pmail(r.p)?`<a class="btn g sm" style="text-decoration:none" href="mailto:${encodeURIComponent(pmail(r.p))}?subject=${encodeURIComponent(b.sub||BMT[b.tpl][0])}&body=${encodeURIComponent(t)}">Email</a>`:''}</td></tr>`}),[3])+(l.length>200?'<p class="muted">Showing the first 200. Download the list for all.</p>':''):'<div class="empty">No members match.</div>'}</div>`}
-function bmCsv(){const b=ut().bm,q=s=>'"'+String(s).replace(/"/g,'""')+'"';imSave('bulk-messages-'+today()+'.csv','﻿'+['Member no,Name,Mobile,Email,Due,Message',...bmRecips().map(r=>[mno(r.p),r.p.name,pmob(r.p),pmail(r.p),Math.round(r.due),bmText(r,b.txt)].map(q).join(','))].join('\r\n'))}
+ ${l.length?tbl(['Member','Group / ticket','Mobile','Email','Due (₹)','Message',''],l.slice(0,200).map(r=>{const t=bmText(r,b.txt);return`<tr>${td(esc(pnn(r.p.id)))}${td(esc(r.gr.join(', ')))}${td(esc(pmob(r.p)))}${td(esc(pmail(r.p)))}${td(r.due>0.5?Math.round(r.due):'',1)}${td('<span class="muted">'+esc(t.slice(0,60))+'...</span>')}<td style="white-space:nowrap">${waNum(pmob(r.p)).length>=12?`<a class="btn sm" target="_blank" rel="noopener" style="text-decoration:none" href="https://wa.me/${waNum(pmob(r.p))}?text=${encodeURIComponent(t)}">WhatsApp</a> `:''}${pmail(r.p)?`<a class="btn g sm" style="text-decoration:none" href="mailto:${encodeURIComponent(pmail(r.p))}?subject=${encodeURIComponent(b.sub||BMT[b.tpl][0])}&body=${encodeURIComponent(t)}">Email</a>`:''}</td></tr>`}),[4])+(l.length>200?'<p class="muted">Showing the first 200. Download the list for all.</p>':''):'<div class="empty">No members match.</div>'}</div>`}
+function bmCsv(){const b=ut().bm,q=s=>'"'+String(s).replace(/"/g,'""')+'"';imSave('bulk-messages-'+today()+'.csv','﻿'+['Member no,Name,Group / ticket,Mobile,Email,Due,Message',...bmRecips().map(r=>[mno(r.p),r.p.name,r.gr.join(', '),pmob(r.p),pmail(r.p),Math.round(r.due),bmText(r,b.txt)].map(q).join(','))].join('\r\n'))}
 
 /* bulk member update */
 const BMF=[['branch','Branch','branch'],['res_city','City','res_city'],['res_district','District','res_district'],['res_state','State','res_state'],['res_pin','Pin code','res_pin']];
