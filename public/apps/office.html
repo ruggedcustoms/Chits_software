@@ -1768,23 +1768,26 @@ function cqItems(){const o=[],br=x=>{const g=G(x.gid);return g?(g.branch||'Main 
 const cqSt=x=>(x.o.chqSt&&x.o.chqSt.s)||'On hand';
 const CQS=['On hand','Deposited','Honoured','Dishonoured','Stop payment'],cqBad=s=>s==='Dishonoured'||s==='Stop payment',cqPill=s=>s==='Honoured'?'good':cqBad(s)?'bad':s==='Deposited'?'warn':'nps';
 function pageCheques(){const br=['All branches',...M('branch')],q=F.cq||(F.cq={type:'all',br:'All branches',no:'',from:'',to:'',basis:'rec',st:'all',on:false});
- let list=[];if(q.on){list=cqItems().filter(x=>(q.type==='all'||x.kind===q.type)&&(q.br==='All branches'||x.br===q.br)&&(!q.no||x.chq.no.toLowerCase().includes(q.no.toLowerCase()))&&(q.st==='all'||cqSt(x)===q.st)&&(!q.from||(q.basis==='chq'?x.chq.date:x.date)>=q.from)&&(!q.to||(q.basis==='chq'?x.chq.date:x.date)<=q.to)).sort((a,b)=>(a.chq.date||a.date).localeCompare(b.chq.date||b.date))}
+ let list=[];if(q.on){list=cqItems().filter(x=>(q.type==='all'||x.kind===q.type)&&(q.br==='All branches'||x.br===q.br)&&(!q.no||x.chq.no.toLowerCase().includes(q.no.toLowerCase()))&&(!q.dep||(q.dep==='none'?!cqDeb(x):cqDeb(x)===q.dep))&&(q.st==='all'||cqSt(x)===q.st)&&(!q.from||(q.basis==='chq'?x.chq.date:x.date)>=q.from)&&(!q.to||(q.basis==='chq'?x.chq.date:x.date)<=q.to)).sort((a,b)=>(a.chq.date||a.date).localeCompare(b.chq.date||b.date))}
  const cnt=s=>list.filter(x=>cqSt(x)===s).length;
  return`<h1>Received cheque management</h1><p class="sub">Find the cheques received from subscribers, then mark each one Honoured or Dishonoured. A dishonoured cheque stops counting as a payment until you set it back.</p>
  <div class="card"><div id="err" class="err" hidden></div><div class="fg">
  <label class="f">Cheque type<select id="cq_type">${CQT.map(([k,l])=>`<option value="${k}" ${q.type===k?'selected':''}>${l}</option>`).join('')}</select></label>
  <label class="f">Branch<select id="cq_br">${br.map(b=>`<option ${b===q.br?'selected':''}>${esc(b)}</option>`).join('')}</select></label>
  <label class="f">Cheque number<input id="cq_no" value="${esc(q.no)}" placeholder="Type the cheque number"></label>
+ <label class="f">Debit to (company bank)<select id="cq_dep"><option value="">All company banks</option>${S.bankAccts.map(b=>`<option value="${b.id}" ${q.dep===b.id?'selected':''}>${esc(bLabel(b))}</option>`).join('')}<option value="none" ${q.dep==='none'?'selected':''}>Bank not chosen</option></select></label>
  <label class="f">Date is<select id="cq_basis"><option value="rec" ${q.basis!=='chq'?'selected':''}>Receipt date</option><option value="chq" ${q.basis==='chq'?'selected':''}>Cheque date</option></select></label>
  <label class="f">From date<input type="date" id="cq_from" value="${q.from}"></label>
  <label class="f">To date<input type="date" id="cq_to" value="${q.to}"></label>
  <label class="f">Status<select id="cq_st">${[['all','All']].concat(CQS.map(v=>[v,v])).map(([k,l])=>`<option value="${k}" ${q.st===k?'selected':''}>${l}</option>`).join('')}</select></label></div>
  <div class="row" style="margin-top:10px"><button class="btn" onclick="cqFind()">View cheques</button><button class="btn g" onclick="F.cq=null;render()">Clear</button></div>
- <p class="muted" style="margin:8px 0 0">Enter a cheque number, or at least a from date, to see cheques.</p></div>
+ <p class="muted" style="margin:8px 0 0">Enter a cheque number, a company bank, or at least a from date, to see cheques.</p></div>
  ${q.on?`<div class="card"><h2 style="margin-top:0">Cheques found: ${list.length}</h2>${list.length?`<p class="muted">On hand ${cnt('On hand')} · Deposited ${cnt('Deposited')} · Stop payment ${cnt('Stop payment')} · Honoured ${cnt('Honoured')} · Dishonoured ${cnt('Dishonoured')}</p>
  <div class="cqbar"><b id="cq_n">0 ticked</b><select id="cq_bs" onchange="cqBarSt()">${CQS.map(v=>`<option ${v==='Deposited'?'selected':''}>${v}</option>`).join('')}</select><select id="cq_bb" title="Bank account where deposited"><option value="">Deposit bank</option>${S.bankAccts.map(b=>`<option value="${b.id}">${esc(bLabel(b))}</option>`).join('')}</select><input type="date" id="cq_bd" value="${today()}" title="Status date"><input type="number" min="0" step="0.01" id="cq_bc" placeholder="Bank charges" title="Bank charges for each dishonoured cheque" hidden><button class="btn" onclick="cqUpdSel()">Update ticked</button></div>`+tbl([`<input type="checkbox" title="Tick all" style="width:auto" onchange="document.querySelectorAll('.cqk').forEach(c=>c.checked=this.checked);cqCount()">`,'Receipt','Subscriber','Cheque','Amount','Status'],list.map(x=>{const s=cqSt(x),c=x.o.chqSt||{};
  return`<tr><td><input type="checkbox" class="cqk" value="${x.key}" style="width:auto" onchange="cqCount()"></td><td>${esc(x.no)}<div class="muted">${dmy(x.date)}${q.type==='all'?' · '+esc((CQT.find(z=>z[0]===x.kind)||[])[1]||''):''}</div></td><td>${esc(pnt(x))}<div class="muted">${x.gid?esc((G(x.gid)||{}).name)+' / '+x.t:'Not enrolled yet'}</div></td><td>${esc(x.chq.no)}<div class="muted">${esc(x.chq.bank||'')}${x.chq.date?' · '+dmy(x.chq.date):''}</div></td>${td(inr(x.amt),1)}
  ${td(pill(s,cqPill(s))+(c.date?'<div class="muted">'+dmy(c.date)+(c.acct?', '+esc(cqBk(c.acct)):'')+(c.charge?', charges '+inr(c.charge):'')+'</div>':''))}</tr>`}),[4]):'<div class="empty">No cheques match.</div>'}</div>`:''}${cqClear()}`}
+/* the company bank a cheque receipt is debited to (chosen on the receipt; else the bank it was deposited in) */
+const cqDeb=x=>x.o.debit||(x.o.chqSt&&x.o.chqSt.acct)||'';
 const cqBk=id=>{const b=S.bankAccts.find(x=>x.id===id);return b?bLabel(b):''};
 function cqClear(){const all=cqItems(),dep=all.filter(x=>cqSt(x)==='Deposited'),c=F.cqc||(F.cqc={from:'',to:''}),sum=l=>l.reduce((t,x)=>t+x.amt,0);
  const clr=all.filter(x=>cqSt(x)==='Honoured'&&x.o.chqSt.date&&(!c.from||x.o.chqSt.date>=c.from)&&(!c.to||x.o.chqSt.date<=c.to));
@@ -1796,8 +1799,8 @@ function cqClear(){const all=cqItems(),dep=all.filter(x=>cqSt(x)==='Deposited'),
 function cqClearSel(st){const ks=[...document.querySelectorAll('.clk:checked')].map(c=>c.value),d=$('cl_date').value;if(!ks.length)return note('Tick at least one cheque.','bad');if(!d)return note('Enter the date.','bad');
  const all=cqItems();let bad=0;ks.forEach(k=>{const x=all.find(z=>z.key===k);if(!x)return;if(st==='Dishonoured'&&k[0]==='f'&&(x.o.adj||[]).length){bad++;return}x.o.chqSt={s:st,date:d,acct:(x.o.chqSt&&x.o.chqSt.acct)||'',charge:0,by:ST.user?ST.user.name:''};if(st==='Dishonoured')x.o.dis=true;else delete x.o.dis});
  log((ks.length-bad)+' cheque(s) set to '+st);save();note((ks.length-bad)+' cheque(s) marked '+(st==='Honoured'?'cleared':'dishonoured')+(bad?'. '+bad+' advance receipt(s) already adjusted were skipped; cancel their adjustments first.':'.'),bad?'bad':'')}
-function cqFind(){const q=F.cq||(F.cq={});q.type=$('cq_type').value;q.br=$('cq_br').value;q.no=$('cq_no').value.trim();q.basis=$('cq_basis').value;q.from=$('cq_from').value;q.to=$('cq_to').value;q.st=$('cq_st').value;
- if(!q.no&&!q.from)return err('Enter a cheque number, or at least a from date.');q.on=true;render()}
+function cqFind(){const q=F.cq||(F.cq={});q.type=$('cq_type').value;q.dep=$('cq_dep').value;q.br=$('cq_br').value;q.no=$('cq_no').value.trim();q.basis=$('cq_basis').value;q.from=$('cq_from').value;q.to=$('cq_to').value;q.st=$('cq_st').value;
+ if(!q.no&&!q.from&&!q.dep)return err('Enter a cheque number, a company bank, or at least a from date.');q.on=true;render()}
 function cqCount(){const n=document.querySelectorAll('.cqk:checked').length;if($('cq_n'))$('cq_n').textContent=n+' ticked'}
 function cqBarSt(){$('cq_bc').hidden=!cqBad($('cq_bs').value)}
 /* change the status of every ticked cheque at once (bank charges, when given, apply to each dishonoured cheque) */
