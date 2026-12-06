@@ -5649,6 +5649,20 @@ function dataFixes(){S.fixes=S.fixes||[];const nm=x=>low(x).replace(/\s+/g,'');
    S.auctions.push({coWin:true,id:uid(),gid:g.id,no,date,dueDate:due,nextDate:next,ticket:t,kind:'Company decided',bid:commAmt(g),gstPct:12,comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:0,div:0,net:c.net,minutes:'',taxOld:true});added=true}
   log('L-2 auctions corrected from the old software list: '+(added?'company auction 1 (05-04-2018, ticket 2) added; ':'')+ch.length+' auctions renumbered / redated'+(miss.length?'; not found for tickets '+miss.join(', '):''));save();
   FIXMSG=(FIXMSG?FIXMSG+' ':'')+'L-2: '+(added?'the company\'s auction 1 (05-04-2018, ticket 2) is added and ':'')+'the other auctions now run 2 to 25 with the old software\'s dates and bids.'+(miss.length?' No auction was found for ticket'+(miss.length>1?'s ':' ')+miss.join(', ')+'.':'')}}
+ /* 07-12-2026, confirmed by the owner: JP-15 ticket 19, SHASHI KIRAN.B (cancelled, refund paid by CMP 1). In the old software his ₹25,000 is in
+    advance receipt ADVR/207 of 27-07-2026, adjusted as his first installment on 05-08-2026. Here it was receipt 27/2322, cash, dated 15-11-2026
+    (his imported 05-08-2026 receipt was deleted by del-jp15-inst1). Enter the advance receipt (cash, 27-07-2026) and make receipt 27/2322 its
+    adjustment dated 05-08-2026: July cash gets the ₹25,000, November loses it. The receipt keeps its number and stays under CRF 3.
+    Copy of the receipt as it was kept in S.fixKept['jp15-t19-adv']. */
+ if(!S.fixes.includes('jp15-t19-adv')){S.fixes.push('jp15-t19-adv');const r=S.receipts.find(x=>x.id==='xv48wte081');
+  if(r&&r.date==='2026-11-15'&&r.mode==='Cash'&&!r.fut&&!r.cancel&&num(r.amount)===25000&&r.pid==='xy2yh7ye53'){
+   S.fixKept=S.fixKept||{};S.fixKept['jp15-t19-adv']=JSON.parse(JSON.stringify(r));const was=rcNo(r);
+   S.seq.f=(S.seq.f||0)+1;const f={id:uid(),no:S.seq.f,date:'2026-07-27',mode:'Cash',debit:'',pid:r.pid,agent:'',tr:'',amount:25000,bankCharge:0,otherCharge:0,note:'ADVR/207 in the old software',chq:{no:'',bank:'',date:'',place:''},adj:[{rid:r.id,amt:25000,date:'2026-08-05',gid:r.gid,t:19}],cancel:false};
+   S.future.push(f);
+   Object.assign(r,{date:'2026-08-05',mode:'Advance receipt adjustment',tr:'F'+f.no,trDate:'',debit:'',fut:f.id,chq:{no:'',bank:'',date:'',place:''},reason:'Adjusted from advance receipt F'+f.no+' dated 27-07-2026'});
+   log('JP-15 ticket 19, SHASHI KIRAN.B: advance receipt F'+f.no+' (₹25,000 cash, 27-07-2026, ADVR/207) entered; receipt '+was+' moved from 15-11-2026 to 05-08-2026 as its adjustment');save();
+   FIXMSG=(FIXMSG?FIXMSG+' ':'')+'JP-15 ticket 19 (SHASHI KIRAN.B): advance receipt F'+f.no+' of ₹25,000 cash dated 27-07-2026 entered, and receipt '+was+' is now its adjustment dated 05-08-2026 (was cash on 15-11-2026).'}
+  else{save();FIXMSG=(FIXMSG?FIXMSG+' ':'')+'JP-15 ticket 19 (SHASHI KIRAN.B): not changed, because receipt 27/2322 is no longer a ₹25,000 cash receipt of 15-11-2026.'}}
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */
@@ -5670,17 +5684,4 @@ REG=regLoad();KEY=curCo().key;S=load();initS(curCo());dataFixes();secInit();if(!
 </script>
 <script src="online.js"></script>
 
-</body></html> /* 07-12-2026, confirmed by the owner: JP-15 ticket 19, SHASHI KIRAN.B (cancelled, refund paid by CMP 1). In the old software his ₹25,000 is in
-    advance receipt ADVR/207 of 27-07-2026, adjusted as his first installment on 05-08-2026. Here it was receipt 27/2322, cash, dated 15-11-2026
-    (his imported 05-08-2026 receipt was deleted by del-jp15-inst1). Enter the advance receipt (cash, 27-07-2026) and make receipt 27/2322 its
-    adjustment dated 05-08-2026: July cash gets the ₹25,000, November loses it. The receipt keeps its number and stays under CRF 3.
-    Copy of the receipt as it was kept in S.fixKept['jp15-t19-adv']. */
- if(!S.fixes.includes('jp15-t19-adv')){S.fixes.push('jp15-t19-adv');const r=S.receipts.find(x=>x.id==='xv48wte081');
-  if(r&&r.date==='2026-11-15'&&r.mode==='Cash'&&!r.fut&&!r.cancel&&num(r.amount)===25000&&r.pid==='xy2yh7ye53'){
-   S.fixKept=S.fixKept||{};S.fixKept['jp15-t19-adv']=JSON.parse(JSON.stringify(r));const was=rcNo(r);
-   S.seq.f=(S.seq.f||0)+1;const f={id:uid(),no:S.seq.f,date:'2026-07-27',mode:'Cash',debit:'',pid:r.pid,agent:'',tr:'',amount:25000,bankCharge:0,otherCharge:0,note:'ADVR/207 in the old software',chq:{no:'',bank:'',date:'',place:''},adj:[{rid:r.id,amt:25000,date:'2026-08-05',gid:r.gid,t:19}],cancel:false};
-   S.future.push(f);
-   Object.assign(r,{date:'2026-08-05',mode:'Advance receipt adjustment',tr:'F'+f.no,trDate:'',debit:'',fut:f.id,chq:{no:'',bank:'',date:'',place:''},reason:'Adjusted from advance receipt F'+f.no+' dated 27-07-2026'});
-   log('JP-15 ticket 19, SHASHI KIRAN.B: advance receipt F'+f.no+' (₹25,000 cash, 27-07-2026, ADVR/207) entered; receipt '+was+' moved from 15-11-2026 to 05-08-2026 as its adjustment');save();
-   FIXMSG=(FIXMSG?FIXMSG+' ':'')+'JP-15 ticket 19 (SHASHI KIRAN.B): advance receipt F'+f.no+' of ₹25,000 cash dated 27-07-2026 entered, and receipt '+was+' is now its adjustment dated 05-08-2026 (was cash on 15-11-2026).'}
-  else{save();FIXMSG=(FIXMSG?FIXMSG+' ':'')+'JP-15 ticket 19 (SHASHI KIRAN.B): not changed, because receipt 27/2322 is no longer a ₹25,000 cash receipt of 15-11-2026.'}}
+</body></html>
