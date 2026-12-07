@@ -5663,6 +5663,21 @@ function dataFixes(){S.fixes=S.fixes||[];const nm=x=>low(x).replace(/\s+/g,'');
    log('JP-15 ticket 19, SHASHI KIRAN.B: advance receipt F'+f.no+' (₹25,000 cash, 27-07-2026, ADVR/207) entered; receipt '+was+' moved from 15-11-2026 to 05-08-2026 as its adjustment');save();
    FIXMSG=(FIXMSG?FIXMSG+' ':'')+'JP-15 ticket 19 (SHASHI KIRAN.B): advance receipt F'+f.no+' of ₹25,000 cash dated 27-07-2026 entered, and receipt '+was+' is now its adjustment dated 05-08-2026 (was cash on 15-11-2026).'}
   else{save();FIXMSG=(FIXMSG?FIXMSG+' ':'')+'JP-15 ticket 19 (SHASHI KIRAN.B): not changed, because receipt 27/2322 is no longer a ₹25,000 cash receipt of 15-11-2026.'}}
+ /* 07-12-2026, confirmed by the owner: HP-24 ticket 30. AVINASH KUMAR SRIVASTAVA paid only the first installment (₹12,500, advance receipt F267,
+    adjusted on 19-02-2024) and cancelled on 18-06-2024; his ₹12,500 was refunded. CHOWDAPPA.G (member 1422) took the ticket over and paid
+    everything from 19-06-2024 on. Cancel Avinash on 18-06-2024 with no deductions (refund ₹12,500 due until the refund payment is entered under
+    Member removal), enrol CHOWDAPPA.G from 18-06-2024 with the enrolment's other details, and give him all the other receipts of ticket 30. */
+ if(!S.fixes.includes('sub-hp24-t30')){S.fixes.push('sub-hp24-t30');const g=S.groups.find(x=>x.name==='HP-24'),to=S.persons.find(p=>p.id==='vv6n0390ao'),from='ui55axtwan',D='2024-06-18',lbl='HP-24 ticket 30';
+  const e=g&&S.enrolls.find(x=>x.gid===g.id&&x.ticket==30);
+  if(!e||e.pid!==from||!to){save();FIXMSG=(FIXMSG?FIXMSG+' ':'')+lbl+': not changed, because the ticket is no longer with AVINASH KUMAR SRIVASTAVA.'}
+  else{const all=S.receipts.filter(r=>r.gid===g.id&&r.ticket==30&&!r.settled),mine=all.filter(r=>r.id==='zmftyx6v4p'),rest=all.filter(r=>r.id!=='zmftyx6v4p');
+   const paid=Math.round(mine.filter(r=>!r.cancel&&!r.dis).reduce((q,r)=>q+subOf(r),0));
+   S.seq.c=(S.seq.c||0)+1;const c={id:uid(),gid:g.id,ticket:30,pid:from,date:D,reason:'Cancelled after the first installment; CHOWDAPPA.G took the ticket over',paid,ctype:'pctPaid',cval:0,comm:0,chg:0,oth:0,remark:'',ded:0,refund:paid,after:'vac',series:'CRF',vno:S.seq.c,pays:[],enrolDate:e.date||'',enrolAgent:e.agent||''};
+   mine.forEach(r=>r.settled=c.id);S.cancels.push(c);
+   S.enrolls=S.enrolls.filter(x=>x!==e);S.enrolls.push(Object.assign({},JSON.parse(JSON.stringify(e)),{id:uid(),pid:to.id,date:D}));
+   let moved=0;['receipts','bidAdv','future','pdcs','calls'].forEach(k=>(S[k]||[]).forEach(x=>{if(x.gid===g.id&&x.ticket==30&&x.pid===from&&!x.settled){x.pid=to.id;moved++}}));
+   log(lbl+': cancelled AVINASH KUMAR SRIVASTAVA on 18-06-2024 (paid '+inr(paid)+', no charges, refund '+inr(paid)+', CRF '+c.vno+'); '+to.name+' enrolled from 18-06-2024; '+moved+' receipts and other records given to '+to.name);save();
+   FIXMSG=(FIXMSG?FIXMSG+' ':'')+lbl+': AVINASH KUMAR SRIVASTAVA cancelled on 18-06-2024 (paid '+inr(paid)+', refund '+inr(paid)+', CRF '+c.vno+'; enter the refund payment under Member removal); '+to.name+' enrolled from 18-06-2024 with '+moved+' receipts ('+inr(rest.reduce((q,r)=>q+num(r.amount),0))+').'}}
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */
