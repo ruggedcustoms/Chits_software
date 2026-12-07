@@ -2267,9 +2267,9 @@ function pageReceipts(){
    <span class="rq">Mode</span><select id="r_mode" onchange="rMode()">${rModeOpts('')}</select>
    <span>TR. No.</span><div class="duo"><input id="r_tr" placeholder="Book"><input id="r_trn" placeholder="Number"></div>
   </div><div class="kv">
-   <span>Date Of Receipt</span><input type="date" id="r_date" value="${today()}" onchange="rCdepAuto()">
+   <span>Date Of Receipt</span><input type="date" id="r_date" value="${rDateKept()}" onchange="rCdepAuto()">
    <span class="rq">Group &amp; Tkt No.</span><div class="duo"><select id="r_gid" style="flex:1 1 auto;min-width:110px" onchange="F.rcpGroup=this.value;F.rcpTicket='';render()">${gopts(g?g.id:'',0,1)}</select><select id="r_ticket" style="flex:0 1 170px;min-width:90px" onchange="F.rcpTicket=this.value;rInfo()"><option value="">Tkt</option>${tix.map(e=>`<option value="${e.ticket}" data-k="${esc(pmob(P(e.pid))+' '+pnj(e))}" ${e.ticket==sel?'selected':''}>${e.ticket} - ${esc(pnj(e))}</option>`).join('')}</select></div>
-   <span class="rq">Receipt No</span><div class="duo"><input id="r_ser" value="${esc(F.rcpSer||'')}" placeholder="Series" onchange="F.rcpSer=this.value"><input class="num" value="${rcNextNo(today())}" readonly title="The receipt number is given when you save"></div>
+   <span class="rq">Receipt No</span><div class="duo"><input id="r_ser" value="${esc(F.rcpSer||'')}" placeholder="Series" onchange="F.rcpSer=this.value"><input class="num" value="${rcNextNo(rDateKept())}" readonly title="The receipt number is given when you save"></div>
    <span>TR Date</span><input type="date" id="r_trd">
   </div></div>
   <div class="kv" style="margin-top:6px;grid-template-columns:118px minmax(0,1fr) 44px">
@@ -2302,7 +2302,7 @@ function pageReceipts(){
  <div class="pn"><div class="ph" style="border-top:0;text-align:center">SUBSCRIBER INFORMATION</div><div class="pb" id="rinfo"></div>
   <div class="ph" style="text-align:center">CHEQUE/ DD/RTGS/NEFT DETAILS</div><div class="pb" id="r_chq">
   <div class="g2"><div class="kv" style="grid-template-columns:96px minmax(0,1fr)">
-   <span>Number</span><input id="r_cno"><span>Bank</span><input id="r_cbank"><span>Place</span><input id="r_cplace"><span>Amount</span><input type="number" id="r_camt" class="num" oninput="rBal()"><span>Deposite Date</span><input type="date" id="r_cdep" value="${nextBankDay(today())}" title="Next bank working day after the receipt date; change it if needed" oninput="this.dataset.man=1">
+   <span>Number</span><input id="r_cno"><span>Bank</span><input id="r_cbank"><span>Place</span><input id="r_cplace"><span>Amount</span><input type="number" id="r_camt" class="num" oninput="rBal()"><span>Deposite Date</span><input type="date" id="r_cdep" value="${nextBankDay(rDateKept())}" title="Next bank working day after the receipt date; change it if needed" oninput="this.dataset.man=1">
   </div><div class="kv" style="grid-template-columns:70px minmax(0,1fr)">
    <span>Date</span><input type="date" id="r_cdate"><span>Type</span><label class="chk"><input type="checkbox" id="r_cnl" style="width:auto"> Non Local</label><span></span><label class="chk"><input type="checkbox" id="r_csame" style="width:auto" onchange="rSame()"> Same Cheque</label><span>Balance</span><input id="r_cbal" class="num" readonly>
   </div></div>
@@ -2392,7 +2392,9 @@ function rFutPick(w){const g=G(F.rcpGroup),t=($('r_ticket')||{}).value,e=g&&t?en
  if(cur){F.rFutSrc=cur.id;const am=$('r_amt');if(am&&!num(am.value)){am.value=r2(due>0?Math.min(due,fBal(cur)):fBal(cur));rSub();if(typeof rAuto==='function')rAuto()}}}
 /* next bank working day: skips Sundays and the 2nd and 4th Saturdays (bank holidays) */
 function nextBankDay(d){const x=new Date((d||today())+'T00:00:00');do{x.setDate(x.getDate()+1)}while(x.getDay()===0||(x.getDay()===6&&[2,4].includes(Math.ceil(x.getDate()/7))));return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}
-function rCdepAuto(){const c=$('r_cdep'),d=$('r_date');if(c&&d&&d.value&&!c.dataset.man)c.value=nextBankDay(d.value)}
+/* The receipt date typed in stays when the group or ticket is changed (the form is redrawn then), and for the next receipts, for the rest of today. */
+function rDateKept(){return F.rcpD&&F.rcpD.on===today()&&F.rcpD.d?F.rcpD.d:today()}
+function rCdepAuto(){const c=$('r_cdep'),d=$('r_date');if(d)F.rcpD=d.value?{d:d.value,on:today()}:null;if(c&&d&&d.value&&!c.dataset.man)c.value=nextBankDay(d.value)}
 function rSub(){if($('r_cbal'))setTimeout(rBal,0);const ch=num($('r_pen').value)+num($('r_enr').value)+num($('r_bnk').value)+num($('r_oth').value)+num($('r_inc').value);if($('r_chg'))$('r_chg').value=Math.round(ch*100)/100;$('r_sub').value=Math.round((num($('r_amt').value)-ch)*100)/100}
 function saveReceipt(mode){const g=G(F.rcpGroup);if(!g)return err('Select the chit group.');const t=+$('r_ticket').value,e=enrollOf(g.id,t),amt=num($('r_amt').value);
  if(!e)return err('Choose a ticket.');if(!$('r_date').value)return err('Enter the receipt date.');{const lm=lockMsg($('r_date').value);if(lm)return err(lm)}if(amt<=0)return err('Enter the receipt amount.');if(BANKM.includes($('r_mode').value)&&!$('r_cno').value.trim()){$('r_cno').focus();return err(noRefMsg($('r_mode').value))}
