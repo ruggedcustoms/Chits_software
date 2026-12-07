@@ -2268,7 +2268,7 @@ function pageReceipts(){
    <span>TR. No.</span><div class="duo"><input id="r_tr" placeholder="Book"><input id="r_trn" placeholder="Number"></div>
   </div><div class="kv">
    <span>Date Of Receipt</span><input type="date" id="r_date" value="${rDateKept()}" onchange="rCdepAuto()">
-   <span class="rq">Group &amp; Tkt No.</span><div class="duo"><select id="r_gid" style="flex:1 1 auto;min-width:110px" onchange="F.rcpGroup=this.value;F.rcpTicket='';render();rRefocus('r_gid')">${gopts(g?g.id:'',0,1)}</select><select id="r_ticket" style="flex:0 1 170px;min-width:90px" onkeydown="rTkKey(event,this)" onchange="F.rcpTicket=this.value;rInfo()"><option value="">Tkt</option>${tix.map(e=>`<option value="${e.ticket}" data-k="${esc(pmob(P(e.pid))+' '+pnj(e))}" ${e.ticket==sel?'selected':''}>${e.ticket} - ${esc(pnj(e))}</option>`).join('')}</select></div>
+   <span class="rq">Group &amp; Tkt No.</span><div class="duo"><select id="r_gid" style="flex:1 1 auto;min-width:110px" onkeydown="rGrKey(event,this)" onchange="F.rcpGroup=this.value;F.rcpTicket='';render();rRefocus('r_gid')">${gopts(g?g.id:'',0,1)}</select><select id="r_ticket" style="flex:0 1 170px;min-width:90px" onkeydown="rTkKey(event,this)" onchange="F.rcpTicket=this.value;rInfo()"><option value="">Tkt</option>${tix.map(e=>`<option value="${e.ticket}" data-k="${esc(pmob(P(e.pid))+' '+pnj(e))}" ${e.ticket==sel?'selected':''}>${e.ticket} - ${esc(pnj(e))}</option>`).join('')}</select></div>
    <span class="rq">Receipt No</span><div class="duo"><input id="r_ser" value="${esc(F.rcpSer||'')}" placeholder="Series" onchange="F.rcpSer=this.value"><input class="num" value="${rcNextNo(rDateKept())}" readonly title="The receipt number is given when you save"></div>
    <span>TR Date</span><input type="date" id="r_trd">
   </div></div>
@@ -2397,6 +2397,18 @@ function nextBankDay(d){const x=new Date((d||today())+'T00:00:00');do{x.setDate(
 function rRefocus(id){setTimeout(()=>{const e=$(id);if(e)e.focus()},30)}
 /* In the ticket box, typing digits picks that ticket number (1, then 2 = ticket 12); Backspace takes the last digit off. */
 let RTK={s:'',t:0};
+/* In the group box, typing the group name picks it (j p 1 5 = JP-15; spaces and dashes need not be typed). The form is redrawn a moment after
+   the typing stops, or at once on Tab (which then goes on to the ticket box) or Enter. */
+let RGK={s:'',t:0,tm:0};
+function rGrKey(ev,el){const k=ev.key;if(ev.ctrlKey||ev.metaKey||ev.altKey)return;
+ const go_=()=>{clearTimeout(RGK.tm);RGK.tm=0;if(el.value!==F.rcpGroup)el.dispatchEvent(new Event('change'))};
+ if(k==='Tab'&&!ev.shiftKey&&RGK.tm){ev.preventDefault();go_();setTimeout(()=>{const t=$('r_ticket');if(t)t.focus()},60);return}
+ if(k==='Enter'&&RGK.tm){ev.preventDefault();go_();return}
+ const nz=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,'');
+ if(k.length===1&&/[a-z0-9 \-\/]/i.test(k)){RGK.s=(Date.now()-RGK.t>1500?'':RGK.s)+k}else if(k==='Backspace'&&RGK.s){RGK.s=RGK.s.slice(0,-1)}else return;
+ RGK.t=Date.now();ev.preventDefault();const q=nz(RGK.s);if(!q)return;const o=[...el.options].filter(x=>x.value);
+ const m=o.find(x=>nz(x.text)===q)||o.find(x=>nz(x.text).startsWith(q));if(m)el.value=m.value;
+ clearTimeout(RGK.tm);RGK.tm=setTimeout(go_,700)}
 function rTkKey(ev,el){const k=ev.key;if(ev.ctrlKey||ev.metaKey||ev.altKey)return;
  if(/^[0-9]$/.test(k)){RTK.s=(Date.now()-RTK.t>1500?'':RTK.s)+k}else if(k==='Backspace'&&RTK.s){RTK.s=RTK.s.slice(0,-1)}else return;
  RTK.t=Date.now();ev.preventDefault();if(!RTK.s)return;const o=[...el.options].filter(x=>x.value);
