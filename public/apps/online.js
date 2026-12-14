@@ -1070,6 +1070,8 @@
     }
     return new Set(MG.map.get(k) || [pid]);
   }
+  // The office's member account copy for one chit, as plain data: the member app makes the same PDF and Excel from it (acdoc.js).
+  const acLite = (g, t) => { try { const m = typeof acModel === 'function' ? acModel(g, t, { lite: 1 }) : null; if (m) delete m.t; return m || null; } catch (x) { return null; } };
   function memberView(pid) {
     const p = P(pid);
     if (!p) return null;
@@ -1099,7 +1101,7 @@
       let next = '';
       if (k < num(g.n) && !gIsClosed(g)) { if (last && last.nextDate && last.nextDate >= td0) next = last.nextDate; else { try { next = iso(schedDate(g, k + 1)); } catch (x) { next = ''; } } if (next && next < td0) next = ''; }
       chits.push({ id: e.id, holder: e.pid !== pid ? (P(e.pid) || {}).name || '' : '', group: g.name, ticket: e.ticket, amount: num(g.amount), inst, n: num(g.n), have: rows.length, won: L.wonNo || 0, branch: g.branch || '', bylaw: g.bylaw || '',
-        next, time: g.aTimeFrom || '', venue: g.venue || '', rateNps: S.penNPS == null ? 1.2 : num(S.penNPS), ratePs: S.penPS == null ? 1.5 : num(S.penPS), perYear: false,
+        next, time: g.aTimeFrom || '', venue: g.venue || '', ac: acLite(g, e.ticket), rateNps: S.penNPS == null ? 1.2 : num(S.penNPS), ratePs: S.penPS == null ? 1.5 : num(S.penPS), perYear: false,
         advance: r2(L.advance), penaltyDue: r2(L.penDue), rows, auc: as.map((a) => ({ no: a.no, date: a.date, bid: num(a.bid), div: num(a.div), ticket: a.ticket })), prize, docs: null });
       rcsOf(g.id, e.ticket).filter((r) => !r.cancel && !r.dis).forEach((r) => receipts.push({ id: r.id, no: rcNo(r), seq: r.no, date: r.date, chit: e.id, group: g.name, ticket: e.ticket,
         mode: r.mode, insts: r.insts || [], amount: r2(subOf(r)), penalty: num(r.penalty), other: r2(num(r.enrolFee) + num(r.bankCharge) + num(r.otherCharge) + num(r.incCharge)), total: num(r.amount) }));
@@ -1121,15 +1123,29 @@
     await mvLoad();
     if (MV.off) return;
     const out = [];
+    let k = 0;
     for (const pid of pids || [...MV.hashes.keys()]) {
+      // pages with account copies take time: let the screen breathe every few members
+      if (++k % 15 === 0) await new Promise((r) => setTimeout(r, 0));
       const v = memberView(pid);
       if (!v || !num(P(pid).mno)) continue;
       const mob = apMob(P(pid)), data = JSON.stringify(v), h = fnv(data + '|' + mob);
       if (!force && MV.hashes.get(pid) === h) continue;
       out.push({ pid, mno: num(P(pid).mno), name: P(pid).name || '', mobile: mob, h, data });
     }
-    for (let i = 0; i < out.length; i += 40) {
-      const part = out.slice(i, i + 40);
+    // the company logo printed on the member account copy, sent once when it changes
+    if (MV.hashes.size || out.length) {
+      const lg = /^data:image\/(png|jpeg);base64,/.test(S.coLogo || '') && (S.coLogo || '').length <= 400000 ? S.coLogo : '', lh = fnv(lg);
+      if (MV.logo !== lh) {
+        try { const cur = await api('GET', '/member-views/logo'); if (cur.h !== lh) await api('POST', '/member-views/logo', { h: lh, logo: lg }); MV.logo = lh; }
+        catch (e) { if (e.status === 404) MV.logo = lh; else console.warn('Logo for the member app not sent', e); }
+      }
+    }
+    // batches of up to 40 pages and about 1.5 MB
+    for (let i = 0; i < out.length;) {
+      const part = [];
+      let size = 0;
+      while (i < out.length && part.length < 40 && (!part.length || size + out[i].data.length < 1500000)) { size += out[i].data.length; part.push(out[i++]); }
       await api('POST', '/member-views', { prefix: S.mPrefix == null ? undefined : String(S.mPrefix), views: part });
       part.forEach((x) => MV.hashes.set(x.pid, x.h));
     }

@@ -408,7 +408,7 @@ async function saveViews({ request, env, ctx }) {
   const now = nowIso();
   for (const v of views) {
     const mno = Number(v.mno);
-    if (typeof v.pid !== 'string' || !v.pid || v.pid.length > 64 || !Number.isSafeInteger(mno) || mno < 1 || typeof v.data !== 'string' || v.data.length > 300000) throw bad('A member page is not in the right form.');
+    if (typeof v.pid !== 'string' || !v.pid || v.pid.length > 64 || !Number.isSafeInteger(mno) || mno < 1 || typeof v.data !== 'string' || v.data.length > 1500000) throw bad('A member page is not in the right form.');
     const id = shadowId(c, v.pid);
     const name = String(v.name || '').slice(0, 200) || 'Member';
     // a member number now used by this member is freed from anyone who had it before
@@ -422,7 +422,30 @@ async function saveViews({ request, env, ctx }) {
   return json({ ok: true, saved: views.length });
 }
 
+// The company logo for the member account copy: the office sends it when it changes; members read it.
+async function logoHash({ env, ctx }) {
+  if (!canEditAny(ctx)) throw forbidden();
+  const r = await env.DB.prepare("SELECT h FROM company_assets WHERE company_id = ? AND name = 'logo'").bind(ctx.companyId).first();
+  return json({ h: r ? r.h : null });
+}
+async function saveLogo({ request, env, ctx }) {
+  if (!canEditAny(ctx)) throw forbidden('Your role can only look at the data.');
+  const b = await readBody(request);
+  const logo = typeof b.logo === 'string' ? b.logo : '';
+  if (logo && (logo.length > 400000 || !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(logo))) throw bad('The logo must be a PNG or JPEG image under 300 KB.');
+  await env.DB.prepare(`INSERT INTO company_assets (company_id, name, h, data, updated_at) VALUES (?, 'logo', ?, ?, ?)
+    ON CONFLICT (company_id, name) DO UPDATE SET h = excluded.h, data = excluded.data, updated_at = excluded.updated_at`).bind(ctx.companyId, String(b.h || '').slice(0, 32), logo || null, nowIso()).run();
+  return json({ ok: true });
+}
+async function memberLogo({ env, ctx }) {
+  const r = await env.DB.prepare("SELECT data FROM company_assets WHERE company_id = ? AND name = 'logo'").bind(ctx.companyId).first();
+  return json({ logo: r ? r.data || '' : '' });
+}
+
 export const memberRoutes = [
+  ['GET', '/api/member-views/logo', logoHash],
+  ['POST', '/api/member-views/logo', saveLogo],
+  ['GET', '/api/member/logo', memberLogo, { member: true }],
   ['GET', '/api/member-views/hashes', viewHashes],
   ['POST', '/api/member-views', saveViews],
   ['GET', '/api/member-logins', listLogins],
