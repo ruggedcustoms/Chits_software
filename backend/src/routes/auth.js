@@ -195,7 +195,12 @@ async function signInAny({ request, env }) {
   const plain = (e) => (e instanceof HttpError && e.status === 401 ? new HttpError(401, 'Wrong username or password.') : e);
   const staff = await db.prepare('SELECT 1 FROM users WHERE company_id = ? AND username = ?').bind(companyId, username).first();
   try {
-    if (staff) return json({ kind: 'staff', ...(await login(db, companyId, username, b.password, ip)) });
+    if (staff) {
+      const out = await login(db, companyId, username, b.password, ip);
+      // a collection agent's login opens the agent app
+      const r = await db.prepare('SELECT r.name FROM users u JOIN roles r ON r.id = u.role_id WHERE u.company_id = ? AND u.username = ?').bind(companyId, username).first();
+      return json({ kind: r && r.name === 'Collection agent' ? 'agent' : 'staff', ...out });
+    }
     return json({ kind: 'member', ...(await memberLogin(db, companyId, username, b.password, ip)) });
   } catch (e) { throw plain(e); }
 }

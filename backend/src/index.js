@@ -15,6 +15,7 @@ import { moneyRoutes } from './routes/money.js';
 import { reportRoutes } from './routes/reports.js';
 import { syncRoutes } from './routes/sync.js';
 import { officeRoutes } from './routes/office.js';
+import { agentRoutes, AGENT_ROLE } from './routes/agent.js';
 
 async function health({ env, request }) {
   const start = Date.now();
@@ -31,7 +32,7 @@ const compile = ([method, path, handler, opts = {}]) => {
   return { method, re, names, handler, public: !!opts.public, member: !!opts.member, platform: !!opts.platform };
 };
 
-const routes = [['GET', '/api/health', health, { public: true }], ...authRoutes, ...masterRoutes, ...moneyRoutes, ...reportRoutes, ...syncRoutes, ...officeRoutes, ...memberRoutes, ...platformRoutes].map(compile);
+const routes = [['GET', '/api/health', health, { public: true }], ...authRoutes, ...masterRoutes, ...moneyRoutes, ...reportRoutes, ...syncRoutes, ...officeRoutes, ...agentRoutes, ...memberRoutes, ...platformRoutes].map(compile);
 
 // Staff and members who must first set their own password, and companies whose licence has expired
 // (read-only during the grace days), may do only these.
@@ -39,6 +40,8 @@ const ALWAYS = ['/api/auth/me', '/api/auth/logout', '/api/auth/password', '/api/
 function gate(ctx, r, method, path) {
   if (ALWAYS.includes(path)) return;
   if (ctx.mustChange && !r.member) throw new HttpError(403, 'Please set your own password first.');
+  // a collection agent's login opens only the agent app's routes
+  if (ctx.role && ctx.role.name === AGENT_ROLE && !path.startsWith('/api/agent/')) throw new HttpError(403, 'This login is for the collection agent app.');
   if (ctx.licence && ctx.licence.state === 'read-only' && method !== 'GET') throw new HttpError(403, licenceMessage(ctx.licence));
 }
 
