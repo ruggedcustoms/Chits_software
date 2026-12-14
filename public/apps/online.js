@@ -1101,7 +1101,7 @@
       let next = '';
       if (k < num(g.n) && !gIsClosed(g)) { if (last && last.nextDate && last.nextDate >= td0) next = last.nextDate; else { try { next = iso(schedDate(g, k + 1)); } catch (x) { next = ''; } } if (next && next < td0) next = ''; }
       chits.push({ id: e.id, holder: e.pid !== pid ? (P(e.pid) || {}).name || '' : '', group: g.name, ticket: e.ticket, amount: num(g.amount), inst, n: num(g.n), have: rows.length, won: L.wonNo || 0, branch: g.branch || '', bylaw: g.bylaw || '',
-        next, time: g.aTimeFrom || '', venue: g.venue || '', ac: acLite(g, e.ticket), rateNps: S.penNPS == null ? 1.2 : num(S.penNPS), ratePs: S.penPS == null ? 1.5 : num(S.penPS), perYear: false,
+        next, time: g.aTimeFrom || '', venue: g.venue || '', closed: gIsClosed(g), ac: acLite(g, e.ticket), rateNps: S.penNPS == null ? 1.2 : num(S.penNPS), ratePs: S.penPS == null ? 1.5 : num(S.penPS), perYear: false,
         advance: r2(L.advance), penaltyDue: r2(L.penDue), rows, auc: as.map((a) => ({ no: a.no, date: a.date, bid: num(a.bid), div: num(a.div), ticket: a.ticket })), prize, docs: null });
       rcsOf(g.id, e.ticket).filter((r) => !r.cancel && !r.dis).forEach((r) => receipts.push({ id: r.id, no: rcNo(r), seq: r.no, date: r.date, chit: e.id, group: g.name, ticket: e.ticket,
         mode: r.mode, insts: r.insts || [], amount: r2(subOf(r)), penalty: num(r.penalty), other: r2(num(r.enrolFee) + num(r.bankCharge) + num(r.otherCharge) + num(r.incCharge)), total: num(r.amount) }));
@@ -1109,7 +1109,8 @@
     chits.sort((a, b) => a.group.localeCompare(b.group) || a.ticket - b.ticket);
     receipts.sort((a, b) => b.date.localeCompare(a.date) || b.seq - a.seq);
     return { as_of: td0, company: { name: S.company || '', phone: S.coPhone || S.coMobile || '', upi: S.upi || '', upiName: S.upiName || '' },
-      member: { name: p.name || '', mno: mno(p), mobile: pmob(p) || '', others: [...grp].filter((x) => x !== pid && P(x) && S.enrolls.some((e) => e.pid === x)).map((x) => P(x).name || ''), since: p.entryDate || '', address: [p.res_door, p.res_street, p.res_addr, p.res_city, p.res_pin].filter(Boolean).join(', ') },
+      // payment score (300 to 900) from how the member paid chit installments: the same score as the office's account copy
+      member: { score: (() => { try { const x = scPerson(pid, ''); return { v: x.score == null ? null : x.score, n: x.n, early: x.early, ontime: x.ontime, late: x.late, over: x.over, bounced: x.bounced || 0 }; } catch (e) { return null; } })(), name: p.name || '', mno: mno(p), mobile: pmob(p) || '', others: [...grp].filter((x) => x !== pid && P(x) && S.enrolls.some((e) => e.pid === x)).map((x) => P(x).name || ''), since: p.entryDate || '', address: [p.res_door, p.res_street, p.res_addr, p.res_city, p.res_pin].filter(Boolean).join(', ') },
       chits, receipts };
   }
   async function mvLoad() {
