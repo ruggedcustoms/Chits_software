@@ -4934,10 +4934,13 @@ const KNU=['','ಒಂದು','ಎರಡು','ಮೂರು','ನಾಲ್ಕು',
 const kn2=n=>{if(n<20)return KNU[n];const t=KNT[Math.floor(n/10)],u=KNU[n%10];if(!u)return t;const s=t.slice(0,-1);return KNV[u[0]]?s+KNV[u[0]]+u.slice(1):s+u};
 const kn3=n=>{n=Math.floor(n);const h=Math.floor(n/100),r=n%100;return h?(r?KNH[h].slice(0,-1)+' '+kn2(r):KNH[h]):kn2(r)};
 const knOrd=n=>kn3(n).slice(0,-1)+'ನೇ';
+/* rupees in Kannada words: 6850000 -> ಅರವತ್ತೆಂಟು ಲಕ್ಷ ಐವತ್ತು ಸಾವಿರ */
+const knRs=v=>{let n=Math.round(num(v));if(n<=0)return'';const o=[],cr=Math.floor(n/1e7);n%=1e7;const lk=Math.floor(n/1e5);n%=1e5;const th=Math.floor(n/1e3);n%=1e3;
+ if(cr)o.push(kn3(cr)+' ಕೋಟಿ');if(lk)o.push(kn2(lk)+' ಲಕ್ಷ');if(th)o.push(kn2(th)+' ಸಾವಿರ');if(n)o.push(kn3(n));return o.join(' ')};
 const knDateW=d=>{if(!d)return'';const y=+d.slice(0,4),m=+d.slice(5,7),dy=+d.slice(8,10);return knOrd(dy)+' ದಿನಾಂಕ '+KNM[m-1]+' ತಿಂಗಳು ಎರಡು ಸಾವಿರದ '+knOrd(y-2000)+' ಇಸವಿ'};
 const psoSet=()=>{try{return JSON.parse(localStorage.getItem('cm-pso')||'{}')}catch(e){return{}}};
 function psoSave(k,v){const o=psoSet();o[k]=v;localStorage.setItem('cm-pso',JSON.stringify(o));rrK()}
-const PSO_REQ=[['gn','group name'],['cv','chit value'],['fdNo','FD number'],['fdDt','FD date'],['fdAmt','FD value'],['feeNo','fees receipt no.'],['feeDt','fees date'],['feeAmt','fees amount'],['tot','total chit value'],['dur','chit duration'],['minB','minimum bid %'],['maxB','maximum bid %'],['mtg','meeting date']];
+const PSO_REQ=[['gn','group name'],['cv','chit value'],['fdNo','FD number'],['fdDt','FD date'],['fdAmt','FD value'],['feeNo','fees receipt no.'],['feeDt','fees date'],['feeAmt','fees amount'],['tot','total FD value till date'],['dur','chit duration'],['minB','minimum bid %'],['maxB','maximum bid %'],['mtg','meeting date']];
 function psoPrint(){const R=F.pso||{},m=PSO_REQ.filter(([k])=>!String(R[k]||'').trim()||(['cv','fdAmt','feeAmt','tot','dur'].includes(k)&&!(num(R[k])>0)));
  if(m.length){note('Enter the '+m.map(x=>x[1]).join(', ')+' before printing.','bad');const e=$('pso_'+m[0][0]);e&&e.focus();return}doPrint()}
 function psoPage(){const R=F.pso||(F.pso={});if(!R.dt)R.dt=today();const st=psoSet(),sh=/shakambari/i.test(S.company||''),off=rcsOff(),ox=num(off.x),oy=num(off.y);
@@ -4950,7 +4953,7 @@ function psoPage(){const R=F.pso||(F.pso={});if(!R.dt)R.dt=today();const st=psoS
   dirs=dv('dirs','ವಿ.ಮುನ್ನಂಜು | ವ್ಯಾಪಾರ | ನಂ. 11, 26ನೇ ಕ್ರಾಸ್, ಕಬ್ಬನ್‌ಪೇಟೆ ಬೆಂಗಳೂರು–560 002\nಡಿ.ರಾಮಯ್ಯ | ವ್ಯಾಪಾರ | ನಂ. 2, 18ನೇ ಕ್ರಾಸ್, ಕಬ್ಬನ್‌ಪೇಟೆ ಬೆಂಗಳೂರು–560 002\nಎಂ.ಜೈರಾಜ್ | ವ್ಯಾಪಾರ | ನಂ. 13, ಅಪ್ಪುರಾಯಪ್ಪ ಲೈನ್ ಸಿದ್ದಣಗಲ್ಲಿ, ಕಬ್ಬನ್‌ಪೇಟೆ ಬೆಂಗಳೂರು–560 002\nಆರ್.ಶ್ರೀನಿವಾಸ್ | ವ್ಯಾಪಾರ | ನಂ. 13, ಅಪ್ಪುರಾಯಪ್ಪ ಲೈನ್ ಸಿದ್ದಣಗಲ್ಲಿ, ಕಬ್ಬನ್‌ಪೇಟೆ ಬೆಂಗಳೂರು–560 002');
  const B='__________',e=v=>esc(String(v==null?'':v)),d1=d=>d?d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4):B,d2=d=>d?d.slice(8,10)+'–'+d.slice(5,7)+'–'+d.slice(0,4):B,
   rs=v=>num(v)>0?num(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}):B,pc=v=>String(v||'').trim()?String(Math.round(num(v))).padStart(2,'0'):'__';
- const gk=R.gn?'“'+knGrp(R.gn)+'”':'“'+B+'”',dur=num(R.dur)>0?num(R.dur):'__',tl=num(R.tot),totW=tl>0&&tl<1000&&Math.abs(tl-Math.round(tl))<1e-9?' (ರೂ. '+kn3(tl)+' ಲಕ್ಷ ಮಾತ್ರ)':'';
+ const gk=R.gn?'“'+knGrp(R.gn)+'”':'“'+B+'”',dur=num(R.dur)>0?num(R.dur):'__',tl=num(R.tot)/1e5,totW=tl>0?' (ರೂ. '+knRs(R.tot)+' ಮಾತ್ರ)':'';
  const fdL=num(R.fdAmt)>0?(num(R.fdAmt)/1e5).toFixed(2):B,dw=R.dw!=null&&R.dw!==''?R.dw:knDateW(R.dcl||R.dt);
  const ref='ಡಿಆರ್‌ಬಿ:ಸಿಆರ್: '+(R.gn?knGrp(R.gn):'&nbsp;&nbsp;&nbsp;&nbsp;')+': '+(e(R.no)||'&nbsp;&nbsp;&nbsp;&nbsp;')+' :'+rcsFY(R.dt).replace('-','–');
  const row=(n,l,v)=>`<tr><td class="n">${n}</td><td class="l">${l}</td><td class="c">:</td><td>${v}</td></tr>`,sign=(al)=>`<div style="margin-top:9mm;text-align:${al||'right'}"><b>${e(coS)}</b><div style="height:14mm"></div><b>${e(sg)}</b></div>`;
@@ -4988,13 +4991,13 @@ function psoPage(){const R=F.pso||(F.pso={});if(!R.dt)R.dt=today();const st=psoS
  .psl ol.ad{margin:1mm 0 0;padding-left:6mm}.psl ol.ad li{padding-left:1mm}
  @media print{.psl{margin:0;box-shadow:none}.psl .lh{display:none}body,main,.bd,.shell{margin:0!important;padding:0!important}}</style>
  <div class="noprint"><h1>PSO application to RCS (Kannada)</h1><p class="sub">The previous sanction (PSO) file for a new chit group: covering letter, annexure, declaration, directors and board resolution, 5 pages on your letterhead. In the print dialog choose paper A4, Margins: None, Scale 100%.</p>
- <div class="card"><h2 style="margin-top:0">New group</h2><div class="fg">${fld('gn','Group name','','e.g. NP-2')}${fld('cv','Chit value (₹)','number')}${fld('dur','Chit duration (months)','number')}${fld('minB','Minimum bid %','number')}${fld('maxB','Maximum bid %','number')}${fld('tot','Total chit value (₹ lakh)','number','e.g. 68')}</div>
- <h2>Fixed deposit</h2><div class="fg">${fld('fdNo','FD number')}${fld('fdDt','FD date','date')}${fld('fdAmt','FD value (₹)','number')}</div>
+ <div class="card"><h2 style="margin-top:0">New group</h2><div class="fg">${fld('gn','Group name','','e.g. NP-2')}${fld('cv','Chit value (₹)','number')}${fld('dur','Chit duration (months)','number')}${fld('minB','Minimum bid %','number')}${fld('maxB','Maximum bid %','number')}</div>
+ <h2>Fixed deposit</h2><div class="fg">${fld('fdNo','FD number')}${fld('fdDt','FD date','date')}${fld('fdAmt','FD value (₹)','number')}${fld('tot','Total FD value of the company till date (₹)','number','e.g. 6800000')}</div>
  <h2>Fees paid</h2><div class="fg">${fld('feeNo','Fees receipt / challan no.')}${fld('feeDt','Fees date','date')}${fld('feeAmt','Fees amount (₹)','number')}</div>
  <h2>Board meeting and letter</h2><div class="fg">${fld('mtg','Board meeting date','date')}<label class="f">Letter date<input type="date" value="${R.dt}" onchange="F.pso.dt=this.value;rrK()"></label><label class="f">Letter no.<input value="${e(R.no||'')}" onchange="F.pso.no=this.value.trim();rrK()"></label>
  <label class="f">Declaration date<input type="date" value="${R.dcl||R.dt}" onchange="F.pso.dcl=this.value;F.pso.dw='';rrK()"></label><label class="f w2">Declaration date in words<input value="${e(dw)}" onchange="F.pso.dw=this.value;rrK()"></label></div>
  <div class="row" style="margin-top:8px"><button class="btn" onclick="psoPrint()">Print 5 pages</button><button class="btn g" onclick="go('menu','reports',(catsOf('reports').find(c=>c.n==='Notices')||{i:0}).i)">Back</button></div>
- <p class="muted">Fields marked * are entered by the office for each new group. Members are taken as equal to the duration. Check the declaration date in words before printing; you can correct it.</p>
+ <p class="muted">Fields marked * are entered by the office for each new group. Members are taken as equal to the duration. The total FD value till date prints in lakhs at point 6 of the annexure. Check the declaration date in words before printing; you can correct it.</p>
  <details style="margin-top:8px" ${F.psoDet?'open':''} ontoggle="F.psoDet=this.open"><summary>Company details (typed once, kept on this computer)</summary><div class="fg" style="margin-top:8px">
  ${set('coS','Company name, short (letters)',coS)}${set('addr','Company address',addr,2)}${set('reg','Registration details',reg,3)}${set('br','Other branches',br)}${set('md','Managing Director name',md)}${set('bank','Banks dealt with',bank)}${set('ca','Chartered accountant',ca,2)}${set('place','Place where the chit is run',place,3)}${set('fdBank','FD bank (in the enclosures)',fdBank)}${set('sg','Signed by',sg)}
  ${set('dirs','Directors: one per line, Name | Occupation | Address',dirs,5)}</div><p class="muted">The RCS address, the full company name (annexure) and Move right / Move down are the same as in the monthly RCS letter.</p></details></div></div>
