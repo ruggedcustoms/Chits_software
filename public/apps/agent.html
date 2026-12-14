@@ -223,6 +223,9 @@ function draw(){const a=document.getElementById('app');let h='';
  else{const T={today:['Today, '+dmy(TODAY),viewToday],rcpt:['Collections',viewReceipts],close:['Day close',viewClose],me:['Me',viewMe]}[ST.tab];h=topbar(T[0])+`<main id="mn">${T[1]()}</main>`+tabs();ST.view='tab'}
  const sc=a.querySelector('main'),y=sc?sc.scrollTop:0;a.innerHTML=h;const n=a.querySelector('main');if(n&&sc&&ST.view===a.dataset.v)n.scrollTop=y;a.dataset.v=ST.view}
 function goTab(t){ST.tab=t;ST.view='tab';ST.flash='';ST.err='';draw()}
+/* the phone's back button (Android app): the top back arrow, else the first tab, else leave the app */
+(function(){const C=window.Capacitor,A=C&&C.Plugins&&C.Plugins.App;if(!A||!C.isNativePlatform||!C.isNativePlatform())return;
+ A.addListener('backButton',()=>{const b=document.querySelector('.top .back');if(b){b.click();return}if(ST.view==='tab'&&ST.tab!=='today'){goTab('today');return}A.exitApp()})})();
 function openMem(id){ST.mid=id;ST.view='member';ST.flash='';draw()}
 async function signOut(){try{await api('POST','/auth/logout')}catch(e){}ls.set('cm-agent-token','');ls.set(CKEY,'');toLogin()}
 async function note(m,date,text,flash){try{await api('POST','/agent/notes',{pid:m.pid,date,note:text});ST.flash=flash;await refresh(true)}catch(e){ST.flash='Not saved: '+e.message;draw()}}
