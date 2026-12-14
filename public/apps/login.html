@@ -148,7 +148,7 @@ const q=(()=>{try{return(new URLSearchParams(location.search).get('co')||'').tri
 /* a company's own website domain opens its own sign-in (srishakambarichits.com/login), no ?co= needed */
 const HOST_CO={'srishakambarichits.com':'shakambari'},hco=HOST_CO[location.hostname.replace(/^www\./,'')]||'';
 const CO=q||hco||ls.get('cm-login-co');
-const V={remember:ls.get('cm-login-remember')!=='0',pw:'',brand:null,step:CO?'login':'code',err:'',busy:false,kind:'',token:'',cur:'',user:'',who:ls.get('cm-login-who')==='member'?'member':'staff'};
+const V={remember:ls.get('cm-login-remember')!=='0',pw:'',brand:null,step:CO?'login':'code',err:'',busy:false,kind:'',token:'',cur:'',user:'',who:(()=>{/* the member and agent phone apps open /login?who=member or ?who=staff */let w='';try{w=new URLSearchParams(location.search).get('who')||''}catch(e){}return w==='member'||w==='staff'?w:ls.get('cm-login-who')==='member'?'member':'staff'})()};
 
 /* small line icons */
 const I={user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
@@ -217,7 +217,7 @@ function draw(){let h='';const mem=V.who==='member';
  else if(V.step==='login')h=`<h1>Sign in</h1><p class="sub">Welcome back. Choose who you are and sign in.</p>
   <div class="who" role="group" aria-label="I am"><button type="button" aria-pressed="${!mem}" onclick="setWho('staff')">${I.staff}Office staff</button><button type="button" aria-pressed="${mem}" onclick="setWho('member')">${I.member}Member</button></div>${errBox()}
   <form id="lf" method="post" action="#" onsubmit="event.preventDefault();signIn()">
-  <label for="u">${mem?'Member number':'Username'}</label>${fld(I.user,`<input id="u" name="username" autocomplete="username" placeholder="${mem?'e.g. M00043':'Your username'}" value="${esc(V.user||(V.remember?ls.get('cm-login-user'):''))}">`)}
+  <label for="u">${mem?'Mobile number':'Username'}</label>${fld(I.user,`<input id="u" name="username" autocomplete="username" placeholder="${mem?'e.g. 98450 12345':'Your username'}" ${mem?'inputmode="tel"':''} value="${esc(V.user||(V.remember?ls.get('cm-login-user'):''))}">`)}
   <label for="p">Password</label>${pwBox('p','current-password',mem)}
   <label class="rem"><input type="checkbox" id="rem" ${V.remember?'checked':''} onchange="V.remember=this.checked"> Remember me on this device</label>
   ${goBtn(['Sign in','Signing in…'],V.busy)}</form>
@@ -229,7 +229,7 @@ function draw(){let h='';const mem=V.who==='member';
   <form id="pf" method="post" action="#" onsubmit="event.preventDefault();setPw()"><input type="text" name="username" autocomplete="username" value="${esc(V.user)}" hidden>
   <label for="n1">New password</label>${pwBox('n1','new-password',V.kind!=='staff')}
   <label for="n2">New password again</label>${pwBox('n2','new-password',V.kind!=='staff')}
-  <p class="mute">${V.kind==='staff'?'Staff: 6 digits. The owner: at least 10 characters, with letters and numbers.':'6 digits. Not your member number.'}</p>
+  <p class="mute">${V.kind==='staff'?'Staff: 6 digits. The owner: at least 10 characters, with letters and numbers.':'6 digits. Not your mobile or member number.'}</p>
   ${goBtn(['Save and continue','Saving…'],V.busy)}</form>`;
  h+='<p class="by">Software by <b>Rugged Customs</b></p>';
  $('app').innerHTML=h;
@@ -247,7 +247,7 @@ async function setCo(){const c=$('c').value.trim();if(!c){V.err='Enter the compa
  ls.set('cm-login-co',c);history.replaceState(null,'','?co='+encodeURIComponent(c));V.co=c;V.err='';V.step='login';draw()}
 
 async function signIn(){const u=$('u').value.trim(),p=$('p').value;V.user=u;V.pw=p;V.remember=$('rem').checked;ls.set('cm-login-remember',V.remember?'1':'0');
- if(!u||!p){V.err=V.who==='member'?'Enter your member number and password.':'Enter your username and password.';return draw()}
+ if(!u||!p){V.err=V.who==='member'?'Enter your mobile number and password.':'Enter your username and password.';return draw()}
  V.busy=true;V.err='';draw();
  try{const r=await post('/login',{company_code:V.co||CO,username:u,password:p});
   V.kind=r.kind;V.token=r.token;ls.set('cm-login-user',V.remember?u:'');ls.set('cm-login-who',r.kind==='member'?'member':'staff');

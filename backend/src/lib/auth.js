@@ -207,17 +207,37 @@ export const memberNoOf = (username) => {
   return d ? Number(d) : null;
 };
 
+// An Indian mobile number as 10 digits (+91, 91 or 0 in front are dropped), or null.
+export const mobileOf = (s) => {
+  let d = String(s || '').replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return /^[6-9]\d{9}$/.test(d) ? d : null;
+};
+
+// Members sign in with their mobile number (or, as before, their member number).
 export async function memberLogin(db, companyId, username, password, ip) {
-  const wrong = new HttpError(401, 'Wrong member number or password.');
+  const wrong = new HttpError(401, 'Wrong mobile number or password.');
   const no = memberNoOf(username);
+  const mob = mobileOf(username);
   const company = await db.prepare('SELECT id, status, valid_till, grace_days FROM companies WHERE id = ?').bind(companyId).first();
   if (!company || !no) throw wrong;
-  const row = await db.prepare(
+  let row = null;
+  if (mob) {
+    // normally one login per mobile; if the office gave two, the password says which one
+    const { results } = await db.prepare(
+      `SELECT l.*, p.id AS pid FROM persons p JOIN member_logins l ON l.person_id = p.id
+        WHERE p.company_id = ? AND p.app_mobile = ? ORDER BY l.active DESC, p.member_no LIMIT 5`
+    ).bind(companyId, mob).all();
+    if (results.length > 1) for (const r of results) if (await verifyPassword(password, r.password_hash)) { row = r; break; }
+    row = row || results[0] || null;
+  }
+  if (!row) row = await db.prepare(
     `SELECT l.*, p.id AS pid FROM persons p JOIN member_logins l ON l.person_id = p.id
       WHERE p.company_id = ? AND p.member_no = ?`
   ).bind(companyId, no).first();
   const note = (ok, detail) => db.prepare('INSERT INTO sign_ins (id, company_id, username, user_id, ok, detail, ip) VALUES (?, ?, ?, NULL, ?, ?, ?)')
-    .bind(crypto.randomUUID(), companyId, 'member:' + no, ok, detail, ip);
+    .bind(crypto.randomUUID(), companyId, 'member:' + (mob && row ? mob : no), ok, detail, ip);
   if (!row) {
     await note(0, 'member app: no login').run();
     throw wrong;

@@ -2,7 +2,7 @@
 // Amounts for the member app are in rupees, the shape the app's screens already use.
 
 import { bad, conflict, DOC_TYPES, docData, forbidden, json, newId, notFound, nowIso, photoData, readBody, str, todayIst } from '../lib/http.js';
-import { checkMemberPassword, hashPassword, memberLogin, memberLogout, requirePerm, sha256Hex, tempPassword, verifyPassword } from '../lib/auth.js';
+import { checkMemberPassword, hashPassword, memberLogin, memberLogout, mobileOf, requirePerm, sha256Hex, tempPassword, verifyPassword } from '../lib/auth.js';
 import { auditStatement } from '../lib/books.js';
 import { monthsLate } from '../lib/calc.js';
 import { ledgerFor, loadGroupState, memberCode } from '../lib/state.js';
@@ -55,7 +55,7 @@ async function listLogins({ env, ctx }) {
 async function issueStatements(db, ctx, person, prefix, existed) {
   const password = tempPassword();
   const hash = await hashPassword(password);
-  const username = memberCode(prefix, person.member_no);
+  const username = mobileOf(person.app_mobile) || memberCode(prefix, person.member_no);
   const stmts = [
     db.prepare(
       `INSERT INTO member_logins (person_id, company_id, password_hash, must_change, active, failed_attempts, locked_until, issued_at, issued_by)
@@ -74,8 +74,14 @@ async function issueLogin({ request, env, ctx }) {
   const b = await readBody(request);
   const db = env.DB;
   const personId = str(b, 'person_id', { required: true, label: 'member' });
-  const person = await db.prepare('SELECT id, name, member_no FROM persons WHERE company_id = ? AND id = ?').bind(ctx.companyId, personId).first();
+  const person = await db.prepare('SELECT id, name, member_no, app_mobile FROM persons WHERE company_id = ? AND id = ?').bind(ctx.companyId, personId).first();
   if (!person) throw notFound('Member');
+  // one login per mobile number: it shows the chits of everyone with that number
+  if (person.app_mobile) {
+    const other = await db.prepare('SELECT p.name FROM persons p JOIN member_logins l ON l.person_id = p.id WHERE p.company_id = ? AND p.app_mobile = ? AND p.id != ?')
+      .bind(ctx.companyId, person.app_mobile, person.id).first();
+    if (other) throw conflict(`${other.name} already has the app login for mobile ${person.app_mobile}. It shows this member's chits too.`);
+  }
   const existed = !!(await db.prepare('SELECT 1 FROM member_logins WHERE person_id = ?').bind(person.id).first());
   const { stmts, issued } = await issueStatements(db, ctx, person, await prefixOf(db, ctx.companyId), existed);
   await db.batch(stmts);
@@ -88,12 +94,17 @@ async function issueBulk({ env, ctx }) {
   requirePerm(ctx, 'members', 'edit');
   const db = env.DB;
   // Enrolled members, or (shared office data) members whose page the office has sent.
-  const { results } = await db.prepare(
-    `SELECT DISTINCT p.id, p.name, p.member_no FROM persons p
+  let { results } = await db.prepare(
+    `SELECT DISTINCT p.id, p.name, p.member_no, p.app_mobile FROM persons p
       WHERE p.company_id = ? AND p.member_no > 0
         AND (EXISTS (SELECT 1 FROM enrollments e WHERE e.person_id = p.id AND e.status = 'Active') OR EXISTS (SELECT 1 FROM member_views v WHERE v.person_id = p.id))
-        AND NOT EXISTS (SELECT 1 FROM member_logins l WHERE l.person_id = p.id) ORDER BY p.member_no`
+        AND NOT EXISTS (SELECT 1 FROM member_logins l WHERE l.person_id = p.id)
+        AND (p.app_mobile IS NULL OR NOT EXISTS (SELECT 1 FROM persons q JOIN member_logins l2 ON l2.person_id = q.id WHERE q.company_id = p.company_id AND q.app_mobile = p.app_mobile))
+      ORDER BY p.member_no`
   ).bind(ctx.companyId).all();
+  // one login per mobile number: the member with the lowest member number gets it
+  const seen = new Set();
+  results = results.filter((p) => !p.app_mobile || (!seen.has(p.app_mobile) && seen.add(p.app_mobile)));
   const prefix = await prefixOf(db, ctx.companyId);
   const stmts = [];
   const issued = [];
@@ -402,8 +413,8 @@ async function saveViews({ request, env, ctx }) {
     const name = String(v.name || '').slice(0, 200) || 'Member';
     // a member number now used by this member is freed from anyone who had it before
     stmts.push(db.prepare('UPDATE persons SET member_no = -rowid WHERE company_id = ? AND member_no = ? AND id != ?').bind(c, mno, id));
-    stmts.push(db.prepare(`INSERT INTO persons (id, company_id, member_no, name, roles_json) VALUES (?, ?, ?, ?, '["Member"]')
-      ON CONFLICT (id) DO UPDATE SET member_no = excluded.member_no, name = excluded.name`).bind(id, c, mno, name));
+    stmts.push(db.prepare(`INSERT INTO persons (id, company_id, member_no, name, app_mobile, roles_json) VALUES (?, ?, ?, ?, ?, '["Member"]')
+      ON CONFLICT (id) DO UPDATE SET member_no = excluded.member_no, name = excluded.name, app_mobile = excluded.app_mobile`).bind(id, c, mno, name, mobileOf(v.mobile)));
     stmts.push(db.prepare(`INSERT INTO member_views (company_id, person_id, h, data, updated_at) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT (company_id, person_id) DO UPDATE SET h = excluded.h, data = excluded.data, updated_at = excluded.updated_at`).bind(c, id, String(v.h || '').slice(0, 32), v.data, now));
   }

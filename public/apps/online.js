@@ -451,7 +451,9 @@
     note('Login removed.');
   });
   window.apBulk = () => {
-    const todo = apPids().filter((id) => !appL()[id]);
+    // one login per mobile number
+    const cov = apCovers(), seen = new Set();
+    const todo = apPids().filter((id) => { if (appL()[id] || apCover(id, cov)) return false; const k = apMob(P(id)); if (k) { if (seen.has(k)) return false; seen.add(k); } return true; });
     if (!todo.length) return note('Every member already has a login.');
     askConfirm('Issue logins to ' + todo.length + ' member' + (todo.length > 1 ? 's' : '') + '? The temporary passwords are shown once, on the next screen.', async () => {
       const list = [];
@@ -1056,11 +1058,23 @@
   const MONS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   const fnv = (t) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };
   const monthsLateOf = (a, b) => { if (b <= a) return 0; const x = a.split('-').map(Number), y = b.split('-').map(Number); return Math.max(0, (y[0] - x[0]) * 12 + (y[1] - x[1]) + (y[2] > x[2] ? 1 : 0)); };
+  // Members who share a mobile number share one app login: the page shows the chits of all of them.
+  const MG = { at: 0, map: null };
+  function mobGroup(pid) {
+    const p = P(pid), k = p && apMob(p);
+    if (!k) return new Set([pid]);
+    if (!MG.map || Date.now() - MG.at > 3000) {
+      MG.map = new Map();
+      S.persons.forEach((q) => { const m = apMob(q); if (m) { if (!MG.map.has(m)) MG.map.set(m, []); MG.map.get(m).push(q.id); } });
+      MG.at = Date.now();
+    }
+    return new Set(MG.map.get(k) || [pid]);
+  }
   function memberView(pid) {
     const p = P(pid);
     if (!p) return null;
-    const td0 = today(), chits = [], receipts = [];
-    S.enrolls.filter((e) => e.pid === pid).forEach((e) => {
+    const td0 = today(), chits = [], receipts = [], grp = mobGroup(pid);
+    S.enrolls.filter((e) => grp.has(e.pid)).forEach((e) => {
       const g = G(e.gid);
       if (!g) return;
       const L = ledger(g, e.ticket);
@@ -1084,7 +1098,7 @@
       const k = as.length, last = as[k - 1];
       let next = '';
       if (k < num(g.n) && !gIsClosed(g)) { if (last && last.nextDate && last.nextDate >= td0) next = last.nextDate; else { try { next = iso(schedDate(g, k + 1)); } catch (x) { next = ''; } } if (next && next < td0) next = ''; }
-      chits.push({ id: e.id, group: g.name, ticket: e.ticket, amount: num(g.amount), inst, n: num(g.n), have: rows.length, won: L.wonNo || 0, branch: g.branch || '', bylaw: g.bylaw || '',
+      chits.push({ id: e.id, holder: e.pid !== pid ? (P(e.pid) || {}).name || '' : '', group: g.name, ticket: e.ticket, amount: num(g.amount), inst, n: num(g.n), have: rows.length, won: L.wonNo || 0, branch: g.branch || '', bylaw: g.bylaw || '',
         next, time: g.aTimeFrom || '', venue: g.venue || '', rateNps: S.penNPS == null ? 1.2 : num(S.penNPS), ratePs: S.penPS == null ? 1.5 : num(S.penPS), perYear: false,
         advance: r2(L.advance), penaltyDue: r2(L.penDue), rows, auc: as.map((a) => ({ no: a.no, date: a.date, bid: num(a.bid), div: num(a.div), ticket: a.ticket })), prize, docs: null });
       rcsOf(g.id, e.ticket).filter((r) => !r.cancel && !r.dis).forEach((r) => receipts.push({ id: r.id, no: rcNo(r), seq: r.no, date: r.date, chit: e.id, group: g.name, ticket: e.ticket,
@@ -1093,7 +1107,7 @@
     chits.sort((a, b) => a.group.localeCompare(b.group) || a.ticket - b.ticket);
     receipts.sort((a, b) => b.date.localeCompare(a.date) || b.seq - a.seq);
     return { as_of: td0, company: { name: S.company || '', phone: S.coPhone || S.coMobile || '', upi: S.upi || '', upiName: S.upiName || '' },
-      member: { name: p.name || '', mno: mno(p), mobile: pmob(p) || '', since: p.entryDate || '', address: [p.res_door, p.res_street, p.res_addr, p.res_city, p.res_pin].filter(Boolean).join(', ') },
+      member: { name: p.name || '', mno: mno(p), mobile: pmob(p) || '', others: [...grp].filter((x) => x !== pid && P(x) && S.enrolls.some((e) => e.pid === x)).map((x) => P(x).name || ''), since: p.entryDate || '', address: [p.res_door, p.res_street, p.res_addr, p.res_city, p.res_pin].filter(Boolean).join(', ') },
       chits, receipts };
   }
   async function mvLoad() {
@@ -1110,9 +1124,9 @@
     for (const pid of pids || [...MV.hashes.keys()]) {
       const v = memberView(pid);
       if (!v || !num(P(pid).mno)) continue;
-      const data = JSON.stringify(v), h = fnv(data);
+      const mob = apMob(P(pid)), data = JSON.stringify(v), h = fnv(data + '|' + mob);
       if (!force && MV.hashes.get(pid) === h) continue;
-      out.push({ pid, mno: num(P(pid).mno), name: P(pid).name || '', h, data });
+      out.push({ pid, mno: num(P(pid).mno), name: P(pid).name || '', mobile: mob, h, data });
     }
     for (let i = 0; i < out.length; i += 40) {
       const part = out.slice(i, i + 40);
