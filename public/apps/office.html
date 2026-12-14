@@ -4883,23 +4883,22 @@ function rcsMinPage(){const R=F.rcs||(F.rcs={});if(!R.mo){const d=new Date();d.s
    and Bank accounts; everything can be changed before printing. Wording kept per bank/company on this computer. */
 const fdlSet=()=>{try{return JSON.parse(localStorage.getItem('cm-fdl')||'{}')}catch(e){return{}}};
 function fdlSave(k,v,b){const o=fdlSet();if(b){o[k]=o[k]||{};o[k][b]=v}else o[k]=v;localStorage.setItem('cm-fdl',JSON.stringify(o));render()}
-function fdlPrint(){const R=F.fdl||{},m=[[!String(R.chq||'').trim(),'cheque no.','fdl_chq'],[!R.cd,'cheque date','fdl_cd'],[!(num(R.amt)>0),'FD amount','fdl_amt'],[!(num(R.per)>0),'FD period','fdl_per']].filter(x=>x[0]);
+function fdlPrint(){const R=F.fdl||{},m=[[!String(R.gn||'').trim(),'chit group name','fdl_gn'],[!String(R.chq||'').trim(),'cheque no.','fdl_chq'],[!R.cd,'cheque date','fdl_cd'],[!(num(R.amt)>0),'FD amount','fdl_amt'],[!(num(R.per)>0),'FD period','fdl_per']].filter(x=>x[0]);
  if(m.length){note('Enter the '+m.map(x=>x[1]).join(', ')+' before printing.','bad');const e=$(m[0][2]);e&&e.focus();return}doPrint()}
-function fdlPage(){const R=F.fdl||(F.fdl={}),gl=S.groups.filter(gShown).slice().sort((a,b)=>(b.start||'').localeCompare(a.start||'')||(b.name||'').localeCompare(a.name||'',undefined,{numeric:true}));
- if(!R.gid||!G(R.gid))R.gid=(gl[0]||{}).id||'';const g=G(R.gid)||{};
- if(R.forG!==R.gid){R.forG=R.gid;
-  const bk=S.bankAccts.find(b=>g.fdrPaidFrom&&String(g.fdrPaidFrom).includes(b.id))||S.bankAccts.find(b=>g.fdrBank&&low(b.bank).includes(low(String(g.fdrBank).split(/[ ,]/)[0])))||S.bankAccts.find(b=>/indian/i.test(b.bank))||S.bankAccts[0];R.bk=bk?bk.id:''}
+/* The FD is opened before the group exists (FD, then PSO from the RCS, then the group is created), so the group name is typed. */
+function fdlPage(){const R=F.fdl||(F.fdl={}),gn=String(R.gn||'').trim();
+ if(!R.bk||!S.bankAccts.some(b=>b.id===R.bk)){const bk=S.bankAccts.find(b=>/indian/i.test(b.bank))||S.bankAccts[0];R.bk=bk?bk.id:''}
  if(!R.dt)R.dt=today();if(!R.freq)R.freq='quarterly';
  const st=fdlSet(),bk=S.bankAccts.find(b=>b.id===R.bk)||{},off=rcsOff(),ox=num(off.x),oy=num(off.y),P=(t,l)=>`position:absolute;top:${(t+oy).toFixed(1)}mm;left:${(l+ox).toFixed(1)}mm`;
  const dd=d=>d?d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4):'',amt=num(R.amt),rs=amt?inr(amt).replace(/^₹\s*/,'').replace(/\.00$/,''):'__________';
  const coE=st.co!=null?st.co:String(S.company||'').toUpperCase(),to=(st.to||{})[R.bk]!=null?st.to[R.bk]:'The Manager\n'+(bk.bank||'')+'\n'+(bk.branch?bk.branch+' Branch\n':'')+'Bangalore.';
  const nm=st.nm!=null?st.nm:'DEPUTY REGISTRAR OF CHITS, CENTRAL ZONE, BANGALORE DISTRICT A/C '+coE,sg=st.sg!=null?st.sg:'Managing Director',acn=R.acn!=null?R.acn:(bk.acctNo||'');
- const ref='SD/'+esc(g.name||'')+'/'+(esc(R.no||'')||'&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;')+'/'+rcsFY(R.dt),u=t=>`<b><u>${t}</u></b>`;
+ const ref='SD/'+(esc(gn)||'&nbsp;&nbsp;&nbsp;&nbsp;')+'/'+(esc(R.no||'')||'&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;')+'/'+rcsFY(R.dt),u=t=>`<b><u>${t}</u></b>`;
  return`<style>@page{size:A4 portrait;margin:0}.fdl{position:relative;width:210mm;height:297mm;margin:12px auto;background:#fff;color:#000;box-shadow:0 0 0 1px #bbb,0 4px 18px rgba(0,0,0,.12);font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;font-size:14.5px;line-height:1.5;overflow:hidden}
  .fdl .lh{position:absolute;left:0;right:0;background:repeating-linear-gradient(45deg,#f4f4f4 0 6px,#fff 6px 12px);color:#999;font:11px sans-serif;text-align:center}.fdl p{margin:0}
  @media print{.fdl{margin:0;box-shadow:none}.fdl .lh{display:none}body,main,.bd,.shell{margin:0!important;padding:0!important}}</style>
  <div class="noprint"><h1>Fixed deposit opening letter to the bank</h1><p class="sub">The covering letter for the security FD of a chit group, with the cheque. Prints on your preprinted letterhead: in the print dialog choose paper A4, Margins: None, Scale 100%.</p>
- <div class="card"><div class="fg"><label class="f">Chit group<select onchange="F.fdl.gid=this.value;render()">${gl.map(x=>`<option value="${x.id}" ${x.id===R.gid?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+ <div class="card"><div class="fg"><label class="f">New chit group name *<input id="fdl_gn" value="${esc(gn)}" placeholder="e.g. C-24" onchange="F.fdl.gn=this.value.trim().toUpperCase();render()"></label>
  <label class="f">Letter no.<input value="${esc(R.no||'')}" placeholder="e.g. 20" onchange="F.fdl.no=this.value.trim();render()"></label><label class="f">Letter date<input type="date" value="${R.dt}" onchange="F.fdl.dt=this.value;render()"></label>
  <label class="f">Bank (FD and current account)<select onchange="F.fdl.bk=this.value;F.fdl.acn=null;render()">${S.bankAccts.map(b=>`<option value="${b.id}" ${b.id===R.bk?'selected':''}>${esc(b.bank+(b.branch?' – '+b.branch:''))}</option>`).join('')}</select></label>
  <label class="f">Cheque no. *<input id="fdl_chq" value="${esc(R.chq||'')}" onchange="F.fdl.chq=this.value.trim();render()"></label><label class="f">Cheque date *<input id="fdl_cd" type="date" value="${R.cd||''}" onchange="F.fdl.cd=this.value;render()"></label>
@@ -4916,7 +4915,7 @@ function fdlPage(){const R=F.fdl||(F.fdl={}),gl=S.groups.filter(gShown).slice().
  <div style="${P(56,30)};width:152mm">
  <div style="white-space:pre-line">${esc(to)}</div>
  <p style="margin-top:7mm">Sir,</p>
- <p style="margin:6mm 0 0 30mm">Sub: Fixed Deposit Account opening of Chit Group ${esc(g.name||'')}</p><p style="text-align:center;margin:1mm 0 5mm">****</p>
+ <p style="margin:6mm 0 0 30mm">Sub: Fixed Deposit Account opening of Chit Group ${esc(gn)||'__________'}</p><p style="text-align:center;margin:1mm 0 5mm">****</p>
  <p style="text-indent:12mm;text-align:justify">We are enclosing herewith the FIXED DEPOSIT opening form duly filled in together with a Cheque bearing No.${esc(R.chq||'__________')} dated ${dd(R.cd)} for Rs.${rs}/- (Rupees ${amt?esc(words(amt)):'__________'} only) drawn on you and request you to issue a ${u('FIXED DEPOSIT RECEIPT')} for period of ${u(esc(String(R.per||'___'))+' Months')} in the name of “${u(esc(nm))}”.</p>
  <p style="margin:5mm 0 0 12mm">Please transfer ${esc(R.freq)} interest to our Current Account with you bearing No.${u(esc(acn||'__________'))}</p>
  <p style="margin-top:8mm">Thanking you,</p>
