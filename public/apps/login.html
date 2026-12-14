@@ -250,7 +250,7 @@ async function signIn(){const u=$('u').value.trim(),p=$('p').value;V.user=u;V.pw
  if(!u||!p){V.err=V.who==='member'?'Enter your member number and password.':'Enter your username and password.';return draw()}
  V.busy=true;V.err='';draw();
  try{const r=await post('/login',{company_code:V.co||CO,username:u,password:p});
-  V.kind=r.kind;V.token=r.token;ls.set('cm-login-user',V.remember?u:'');ls.set('cm-login-who',r.kind==='staff'?'staff':'member');
+  V.kind=r.kind;V.token=r.token;ls.set('cm-login-user',V.remember?u:'');ls.set('cm-login-who',r.kind==='member'?'member':'staff');
   if(r.must_change){V.cur=p;V.step='pw';V.busy=false;return draw()}
   enter()}
  catch(e){V.busy=false;V.err=e.message;draw();$('p').value=''}}
@@ -258,7 +258,7 @@ async function signIn(){const u=$('u').value.trim(),p=$('p').value;V.user=u;V.pw
 async function setPw(){const a=$('n1').value,b=$('n2').value;V.np=a;
  if(a!==b){V.err='The two passwords do not match.';return draw()}
  V.busy=true;V.err='';draw();
- try{await post(V.kind==='staff'?'/auth/password':'/member/password',{current_password:V.cur,new_password:a},V.token);V.pw=a;enter()}
+ try{await post(V.kind==='member'?'/member/password':'/auth/password',{current_password:V.cur,new_password:a},V.token);V.pw=a;enter()}
  catch(e){V.busy=false;V.err=e.message;draw()}}
 
 // Hand the session to the office software or the member app, the way their own sign-in pages keep it.
@@ -273,7 +273,8 @@ async function enter(){const co=V.co||CO,k='cm-pw-offered-'+String(co).toLowerCa
   return}
  openApp()}
 function openApp(){const co=V.co||CO;
- if(V.kind==='staff'){ls.set('cm-token',V.token);ls.set('cm-company',co);ls.set('cm-token-co',co);ls.set('cm-mode','online');location.replace('/apps/office.html?co='+encodeURIComponent(co))}
+ if(V.kind==='agent'){ls.set('cm-agent-token',V.token);ls.set('cm-agent-co',co);location.replace('/apps/agent.html?co='+encodeURIComponent(co))}
+ else if(V.kind==='staff'){ls.set('cm-token',V.token);ls.set('cm-company',co);ls.set('cm-token-co',co);ls.set('cm-mode','online');location.replace('/apps/office.html?co='+encodeURIComponent(co))}
  else{ls.set('cm-member-token',V.token);ls.set('cm-member-co',co);ls.set('cm-member-token-co',co);location.replace('/apps/member.html?co='+encodeURIComponent(co))}}
 
 stage();

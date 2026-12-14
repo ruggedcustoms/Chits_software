@@ -1121,6 +1121,121 @@
     }
     return out.length;
   }
+  // ---- collection agent app: each agent's list (members whose enrolment names them as collection agent) ----
+  const AV = { hashes: null, off: false };
+  function agentView(apid) {
+    const a = P(apid);
+    if (!a) return null;
+    const td0 = today(), members = [];
+    S.enrolls.filter((e) => e.cagent === apid && e.pid && e.pid !== 'CO').forEach((e) => {
+      const g = G(e.gid), p = P(e.pid);
+      if (!g || !p || gIsClosed(g)) return;
+      const L = ledger(g, e.ticket);
+      if (!L) return;
+      const dueBy = dueByFn(g), pen = {};
+      (L.penRows || []).forEach((x) => { if (!x.on) pen[x.no] = (pen[x.no] || 0) + x.pen; });
+      const dues = L.rows.filter((r) => r.due - r.paid > 0.005 && (dueBy(r.date) || r.date || '9') <= td0)
+        .map((r) => ({ no: r.no, date: dueBy(r.date) || r.date, amt: r2(r.due - r.paid), pen: r2(pen[r.no] || 0) }));
+      const rs = rcsOf(g.id, e.ticket).filter((r) => !r.cancel && !r.dis).map((r) => r.date).sort();
+      members.push({ pid: e.pid, gid: g.id, t: e.ticket, name: p.name || '', mob: pmob(p) || '', group: g.name, inst: chitInst(g), ps: !!wonAuction(g.id, e.ticket),
+        area: e.area || p.area || '', addr: [p.res_door, p.res_street, p.res_addr, p.res_city].filter(Boolean).join(', '), lastPaid: rs[rs.length - 1] || '', dues });
+    });
+    members.sort((x, y) => x.group.localeCompare(y.group) || x.t - y.t);
+    return { as_of: td0, company: { name: S.company || '', phone: S.coPhone || S.coMobile || '' },
+      agent: { name: a.name || '', mobile: pmob(a) || '', area: a.area || '' }, members };
+  }
+  // Sends the lists of these agents (default: every agent) that changed since they were last sent.
+  async function avPublish(pids, force) {
+    if (!SH.on || !SH.canEdit || AV.off) return;
+    if (!AV.hashes) {
+      try { AV.hashes = new Map((await api('GET', '/agent-views/hashes')).map((x) => [x.pid, x.h])); }
+      catch (e) { if (e.status === 403 || e.status === 404) { AV.off = true; return; } throw e; }
+    }
+    const ids = pids || S.persons.filter((p) => (p.roles || []).includes('agent')).map((p) => p.id);
+    const out = [];
+    for (const pid of ids) {
+      const v = agentView(pid);
+      if (!v) continue;
+      const data = JSON.stringify(v), h = fnv(data);
+      if (!force && AV.hashes.get(pid) === h) continue;
+      out.push({ pid, name: P(pid).name || '', h, data });
+    }
+    for (let i = 0; i < out.length; i += 20) {
+      const part = out.slice(i, i + 20);
+      await api('POST', '/agent-views', { views: part });
+      part.forEach((x) => AV.hashes.set(x.pid, x.h));
+    }
+    return out.length;
+  }
+  window.cmAvPublish = avPublish;
+
+  // ---- agent collections waiting for the office: each becomes an ordinary receipt when approved ----
+  const AGC = { list: null, loading: false, cur: null };
+  async function agcLoad() {
+    if (AGC.loading) return;
+    AGC.loading = true;
+    try { AGC.list = await api('GET', '/agent-collections'); } catch (e) { AGC.list = []; AGC.err = e.message; }
+    AGC.loading = false;
+    if (ui.page === 'agcol') render();
+  }
+  window.cmAgCol = () => {
+    if (!SH.on) return '<h1>Agent collections</h1><div class="card empty">Collections from the agent app come in when the company works on the shared data.</div>';
+    if (!AGC.list) { agcLoad(); return '<h1>Agent collections</h1><p class="sub">Loading…</p>'; }
+    const L = AGC.list, tot = L.reduce((t, x) => t + num(x.amt) + num(x.pen), 0);
+    const rows = L.map((x) => '<tr>' + td(dmy(x.date) + (x.time ? ' <span class="muted">' + esc(x.time) + '</span>' : '')) + td(esc(x.agent)) + td('<b>' + esc(x.name) + '</b>') + td(esc(x.group) + ' / ' + x.t)
+      + td(esc((x.insts || []).join(', '))) + td(inr(num(x.amt) + num(x.pen)) + (num(x.pen) ? '<div class="muted">late fee ' + inr(x.pen) + '</div>' : ''), 1)
+      + td(esc(x.mode) + (x.ref ? '<div class="muted">' + esc(x.ref) + '</div>' : '') + (x.chq ? '<div class="muted">chq ' + esc(x.chq) + (x.bank ? ', ' + esc(x.bank) : '') + '</div>' : '')) + td(esc(x.no))
+      + '<td style="white-space:nowrap"><button class="btn sm" onclick="cmAgcMake(\'' + x.id + '\')">Make receipt</button> <button class="btn d sm" onclick="cmAgcReject(\'' + x.id + '\')">Not accepted</button></td></tr>');
+    return '<h1>Agent collections</h1><p class="sub">Collections the agents recorded in the agent app. Check each one and make the receipt; the agent then sees the receipt number. Cash and cheques must reach the office first.</p>'
+      + (AGC.err ? '<div class="err">' + esc(AGC.err) + '</div>' : '')
+      + '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Waiting (' + L.length + ')' + (L.length ? ' · ' + inr(tot) : '') + '</h2><button class="btn g sm" onclick="cmAgc.list=null;render()">Refresh</button></div>'
+      + (L.length ? tbl(['Date', 'Agent', 'Member', 'Group / ticket', 'Inst.', 'Amount', 'Mode', 'Slip', ''], rows, [5]) : '<div class="empty">Nothing is waiting.</div>') + '</div>';
+  };
+  window.cmAgc = AGC;
+  // Opens the receipt form filled from the collection; saving it approves the collection with that receipt number.
+  window.cmAgcMake = (id) => {
+    const x = (AGC.list || []).find((y) => y.id === id);
+    if (!x) return;
+    if (!G(x.gid) || !enrollOf(x.gid, x.t)) return note('Group ' + x.group + ' ticket ' + x.t + ' is not in the office data any more.', 'bad');
+    AGC.cur = x;
+    F.rcpGroup = x.gid; F.rcpTicket = String(x.t);
+    go('receipts');
+    note('Agent collection ' + x.no + ' from ' + x.agent + ': ' + inr(num(x.amt) + num(x.pen)) + ' (' + x.mode + '). Check the receipt and save it; the collection is then marked approved.');
+    setTimeout(() => {
+      const set = (k, v) => { const el = $(k); if (el && v != null) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } };
+      set('r_date', x.date);
+      set('r_mode', x.mode); if (window.rMode) rMode();
+      const ins = (x.insts || []).map(Number).sort((a, b) => a - b);
+      if (ins.length) { set('r_if', ins[0]); set('r_it', ins[ins.length - 1]); }
+      set('r_pen', num(x.pen) || '');
+      set('r_amt', r2(num(x.amt) + num(x.pen)));
+      if (x.mode === 'UPI') set('r_cno', x.ref); else if (x.mode === 'Cheque') { set('r_cno', x.chq); set('r_cbank', x.bank); }
+      set('r_agent', x.agent_key);
+    }, 60);
+  };
+  window.cmAgcReject = (id) => {
+    const x = (AGC.list || []).find((y) => y.id === id);
+    if (!x) return;
+    const reason = prompt('Why is collection ' + x.no + ' from ' + x.name + ' not accepted? The agent sees this.');
+    if (!reason || !reason.trim()) return;
+    api('PATCH', '/agent-collections/' + id, { status: 'rejected', reason: reason.trim() }).then(() => { AGC.list = null; note('Marked as not accepted.'); }, (e) => note(e.message, 'bad'));
+  };
+  // A receipt saved while an agent collection is open approves that collection with the receipt number.
+  if (typeof window.saveReceipt === 'function') {
+    const orig = window.saveReceipt;
+    window.saveReceipt = function (mode) {
+      const n = S.receipts.length, x = AGC.cur;
+      const out = orig.apply(this, arguments);
+      const r = S.receipts.length > n ? S.receipts[S.receipts.length - 1] : null;
+      if (x && r && r.gid === x.gid && String(r.ticket) === String(x.t)) {
+        AGC.cur = null;
+        api('PATCH', '/agent-collections/' + x.id, { status: 'approved', receipt_no: rcNo(r) })
+          .then(() => { AGC.list = null; }, (e) => alert('The receipt is saved, but agent collection ' + x.no + ' could not be marked approved: ' + e.message + '. Open Agent collections and try again.'));
+      }
+      return out;
+    };
+  }
+
   // "Chits opening shortly" cards for the company's sign-in page, typed in on the Sign-in page cards page (S.promos):
   // chit value, number of months, monthly subscription.
   const OG = { h: null };
@@ -1143,6 +1258,7 @@
       if (MV.busy) { MV.again = true; return; }
       MV.busy = true;
       try { await mvPublish(); } catch (e) { console.warn('Member app pages not sent', e); }
+      try { await avPublish(); } catch (e) { console.warn('Agent app lists not sent', e); }
       try { await ogPublish(); } catch (e) { console.warn('New groups for the sign-in page not sent', e); }
       MV.busy = false;
       if (MV.again) { MV.again = false; mvSoon(2000); }
@@ -1334,7 +1450,7 @@
   const signLink = () => location.origin + '/login?co=' + encodeURIComponent(store.get(CO_KEY) || (SH.st && SH.st.company.code) || '');
   function pageStaffOnline() {
     if (!SF.list) { sfLoad(); return '<h1>Staff and roles</h1><p class="sub">Loading the logins…</p>'; }
-    const roles = SF.roles.filter((r) => r.name !== 'Collection agent');
+    const roles = SF.roles, agl = S.persons.filter((p) => (p.roles || []).includes('agent')).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
     const give = SF.give ? '<div class="card" style="border-left:4px solid var(--warn)"><h2 style="margin-top:0">' + esc(SF.give.title) + '</h2><div class="calc"><table><tr><td>Sign-in page</td><td><b>' + esc(signLink()) + '</b></td></tr><tr><td>Username</td><td><b>' + esc(SF.give.user) + '</b></td></tr><tr><td>Temporary password</td><td><b style="font-size:1.2rem">' + esc(SF.give.pw) + '</b></td></tr></table></div>'
       + '<p class="muted">Shown only now. At the first sign-in they choose their own password.</p><div class="row"><button class="btn" onclick="copyText(cmSfText(),\'Copied.\')">Copy</button><button class="btn g" onclick="cmSf.give=null;render()">Done</button></div></div>' : '';
     const st = (u) => (!u.active ? pill('Switched off', 'bad') : u.locked_until && new Date(u.locked_until) > new Date() ? pill('Locked (wrong passwords)', 'bad') : pill('Active', 'good'));
@@ -1344,11 +1460,12 @@
       + (u.locked_until && new Date(u.locked_until) > new Date() ? '<button class="btn g sm" onclick="cmSfPatch(\'' + u.id + '\',{unlock:true},\'Unlocked.\')">Unlock</button> ' : '')
       + '<button class="btn ' + (u.active ? 'd' : 'g') + ' sm" onclick="cmSfPatch(\'' + u.id + '\',{active:' + (u.active ? 'false' : 'true') + '},\'' + (u.active ? 'Login switched off.' : 'Login switched on.') + '\')">' + (u.active ? 'Switch off' : 'Switch on') + '</button>') + '</td></tr>');
     const perms = (r) => r.perms.all ? 'Everything' : Object.entries(r.perms).filter(([k, v]) => k !== 'scope' && v).map(([k, v]) => ({ dash: 'Dashboard', groups: 'Chit groups', members: 'Members', enroll: 'Enrollment', auctions: 'Auctions', payable: 'Bid payable', receipts: 'Receipts', accounts: 'Accounts', reports: 'Reports', staff: 'Staff', settings: 'Settings', cancelRc: 'Cancel receipts', del: 'Delete records' }[k] || k) + (v === 'view' ? ' (look only)' : '')).join(', ');
-    return '<h1>Staff and roles</h1><p class="sub">Each staff member signs in with their own username at <b>' + esc(signLink()) + '</b>. The logins are kept on the server, so they work on any computer.</p>' + give
+    return '<h1>Staff and roles</h1><p class="sub">Collection agents get a login with the role <b>Collection agent</b>: it opens the agent app, with only the members given to them. Each staff member signs in with their own username at <b>' + esc(signLink()) + '</b>. The logins are kept on the server, so they work on any computer.</p>' + give
       + '<div class="card"><h2>New staff login</h2><div id="err" class="err" hidden></div><div class="fg">'
       + '<label class="f">Name *<input id="sf_n"></label><label class="f">Username * <small>(no spaces)</small><input id="sf_u" autocomplete="off"></label>'
       + '<label class="f">Role *<select id="sf_r">' + roles.map((r) => '<option value="' + r.id + '"' + (r.name === 'Manager' ? ' selected' : '') + '>' + esc(r.name) + '</option>').join('') + '</select></label>'
-      + '<label class="f">Mobile<input id="sf_m" type="tel"></label></div>'
+      + '<label class="f">Mobile<input id="sf_m" type="tel"></label>'
+      + '<label class="f">Agent <small>(only for the Collection agent role)</small><select id="sf_a"><option value=""></option>' + agl.map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>').join('') + '</select></label></div>'
       + '<div class="row" style="margin-top:10px"><button class="btn" onclick="cmSfAdd()">Create login</button></div><p class="muted">A temporary password is made for them and shown once.</p></div>'
       + '<div class="card"><h2>Logins</h2>' + (rows.length ? tbl(['Name', 'Username', 'Role', 'Status', ''], rows) : '<div class="empty">No logins yet.</div>') + '</div>'
       + '<div class="card"><h2>What each role can do</h2>' + tbl(['Role', 'Can open'], SF.roles.filter((r) => r.name !== 'Collection agent').map((r) => '<tr>' + td('<b>' + esc(r.name) + '</b>') + td(esc(perms(r))) + '</tr>')) + '</div>';
@@ -1359,9 +1476,11 @@
     const name = $('sf_n').value.trim(), user = $('sf_u').value.trim(), role = $('sf_r').value;
     if (!name) return err('Enter the name.');
     if (!user || /\s/.test(user)) return err('Enter a username without spaces.');
-    const pw = tempPw(isOwnerRole(role));
+    const pw = tempPw(isOwnerRole(role)), isAg = ((SF.roles || []).find((r) => r.id === role) || {}).name === 'Collection agent', apid = ($('sf_a') || {}).value || '';
+    if (isAg && !apid) return err('Choose the agent this login is for. Mark the person as an Agent in Members first.');
     try {
-      await api('POST', '/users', { name, username: user, password: pw, role_id: role, mobile: $('sf_m').value.trim(), temporary: true });
+      if (isAg) await avPublish([apid], true);
+      await api('POST', '/users', { name, username: user, password: pw, role_id: role, mobile: $('sf_m').value.trim(), temporary: true, person_id: isAg ? COID + ':' + apid : undefined });
       SF.give = { title: 'Login for ' + name, user, pw };
       SF.list = null;
       render();
