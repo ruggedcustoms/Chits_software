@@ -277,9 +277,17 @@ function openApp(){const co=V.co||CO;
  else if(V.kind==='staff'){ls.set('cm-token',V.token);ls.set('cm-company',co);ls.set('cm-token-co',co);ls.set('cm-mode','online');location.replace('/apps/office.html?co='+encodeURIComponent(co))}
  else{ls.set('cm-member-token',V.token);ls.set('cm-member-co',co);ls.set('cm-member-token-co',co);location.replace('/apps/member.html?co='+encodeURIComponent(co))}}
 
-stage();
+/* the phone apps open this page every time they start: when this phone is already signed in to this company, go
+   straight to the app (a member's sign-in lasts up to 30 days). The app clears its sign-in when it is no longer valid,
+   and this page then asks again. */
+const STAY=(()=>{let w='';try{w=new URLSearchParams(location.search).get('who')||''}catch(e){}if(!w||!CO)return false;
+ const same=k=>ls.get(k).toLowerCase()===String(CO).toLowerCase(),c=encodeURIComponent(CO);
+ if(w==='member'&&ls.get('cm-member-token')&&same('cm-member-token-co')){location.replace('/apps/member.html?co='+c);return true}
+ if(w==='staff'&&ls.get('cm-agent-token')&&same('cm-agent-co')){location.replace('/apps/agent.html?co='+c);return true}
+ return false})();
+if(!STAY){stage();
 (async()=>{if(CO){V.co=CO;ls.set('cm-login-co',CO);if(!(await brand(CO))){V.step='code';V.err=q?'Company code not found. Check the sign-in link on your company\'s website.':''}}draw()})();
-draw();
+draw();}
 </script>
 </body>
 </html>
