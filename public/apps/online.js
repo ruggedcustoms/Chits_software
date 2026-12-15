@@ -1105,7 +1105,8 @@
         next, time: g.aTimeFrom || '', venue: g.venue || '', closed: gIsClosed(g), ac: acLite(g, e.ticket), rateNps: S.penNPS == null ? 1.2 : num(S.penNPS), ratePs: S.penPS == null ? 1.5 : num(S.penPS), perYear: false,
         advance: r2(L.advance), penaltyDue: r2(L.penDue), rows, auc: as.map((a) => ({ no: a.no, date: a.date, bid: num(a.bid), div: num(a.div), ticket: a.ticket })), prize, docs: null });
       rcsOf(g.id, e.ticket).filter((r) => !r.cancel && !r.dis).forEach((r) => receipts.push({ id: r.id, no: rcNo(r), seq: r.no, date: r.date, chit: e.id, group: g.name, ticket: e.ticket,
-        mode: r.mode, insts: r.insts || [], amount: r2(subOf(r)), penalty: num(r.penalty), other: r2(num(r.enrolFee) + num(r.bankCharge) + num(r.otherCharge) + num(r.incCharge) + num(r.conv)), total: num(r.amount) }));
+        // installments it paid: the ones written on the receipt, else (online payments, receipts applied automatically) the ones the ledger applied it to
+        mode: r.mode, insts: (r.insts && r.insts.length) ? r.insts : L.rows.filter((x) => (x.pays || []).some((q) => q.rid === r.id)).map((x) => x.no), amount: r2(subOf(r)), penalty: num(r.penalty), other: r2(num(r.enrolFee) + num(r.bankCharge) + num(r.otherCharge) + num(r.incCharge) + num(r.conv)), total: num(r.amount) }));
     });
     chits.sort((a, b) => a.group.localeCompare(b.group) || a.ticket - b.ticket);
     receipts.sort((a, b) => b.date.localeCompare(a.date) || b.seq - a.seq);
