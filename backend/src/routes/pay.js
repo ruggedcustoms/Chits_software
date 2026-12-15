@@ -12,7 +12,8 @@
 
 import { bad, forbidden, json, notFound, nowIso, readBody } from '../lib/http.js';
 import { auditStatement } from '../lib/books.js';
-import { cashfreeOf, createOrder, getOrder, getPayments, webhookOk } from '../lib/cashfree.js';
+import { requirePerm } from '../lib/auth.js';
+import { cashfreeOf, testersOf, createOrder, getOrder, getPayments, webhookOk } from '../lib/cashfree.js';
 
 const FEE_PCT = 2;                       // internet charges / convenience fee, % of the subscription paid
 const MAX_TOTAL = 1_00_00_000 * 100;     // one crore, in paise
@@ -28,13 +29,15 @@ async function companyOf(db, id) {
   if (!co) throw notFound('Company');
   const set = parse(co.settings_json);
   const pct = Number(set.payFeePct);
-  return { ...co, feePct: Number.isFinite(pct) && pct >= 0 && pct <= 10 ? pct : FEE_PCT };
+  const rate = Number.isFinite(pct) && pct >= 0 && pct <= 10 ? pct : FEE_PCT;
+  // payFeeOff: the owner switched the fee off for a while (an offer); the % is kept for when it is switched on again
+  return { ...co, feeRate: rate, feeOff: set.payFeeOff === true, feePct: set.payFeeOff === true ? 0 : rate };
 }
 
 // What the member app shows: whether paying online is on, the fee, and the member's recent online payments.
 export async function payInfo(env, db, companyId, personId) {
   const co = await companyOf(db, companyId);
-  const cf = cashfreeOf(env, co.code);
+  const cf = await payable(env, db, co, personId);
   const { results } = await db.prepare(
     `SELECT id, items_json, amount, fee, total, status, paid_at, created_at, posted_at, receipts, bank_ref, cf_payment_id FROM online_payments
       WHERE company_id = ? AND person_id = ? AND (status = 'paid' OR created_at > ?) ORDER BY created_at DESC LIMIT 20`
@@ -43,6 +46,16 @@ export async function payInfo(env, db, companyId, personId) {
     pay: cf ? { on: true, gateway: 'cashfree', mode: cf.mode, feePct: co.feePct } : { on: false },
     online: results.map(viewOf),
   };
+}
+
+// The keys, when this member may pay online. With test (sandbox) keys only the testers may: their mobile numbers
+// are in CF_<CODE>_TESTERS (comma separated), so real members never pay with test money.
+async function payable(env, db, co, personId) {
+  const cf = cashfreeOf(env, co.code);
+  if (!cf || cf.mode !== 'sandbox') return cf;
+  const p = await db.prepare('SELECT app_mobile FROM persons WHERE company_id = ? AND id = ?').bind(co.id, personId).first();
+  const mob = String((p && p.app_mobile) || '');
+  return mob && testersOf(env, co.code).includes(mob) ? cf : null;
 }
 
 const viewOf = (r) => ({
@@ -57,7 +70,7 @@ async function startPay({ request, env, ctx }) {
   if (ctx.mustChange) throw forbidden('Please set your own password first.');
   const db = env.DB;
   const co = await companyOf(db, ctx.companyId);
-  const cf = cashfreeOf(env, co.code);
+  const cf = await payable(env, db, co, ctx.member.id);
   if (!cf) throw bad('Paying online is not available yet. Please pay at the office.');
   const view = await db.prepare('SELECT data FROM member_views WHERE company_id = ? AND person_id = ?').bind(ctx.companyId, ctx.member.id).first();
   const page = parse(view && view.data);
@@ -175,7 +188,7 @@ async function list({ env, ctx, query }) {
   const todo = query.get('todo') === '1';
   const stale = new Date(Date.now() - CLAIM_MINUTES * 60e3).toISOString();
   const { results } = todo
-    ? await db.prepare("SELECT * FROM online_payments WHERE company_id = ? AND status = 'paid' AND posted_at IS NULL AND (claimed_at IS NULL OR claimed_at < ?) ORDER BY paid_at LIMIT 50").bind(ctx.companyId, stale).all()
+    ? await db.prepare("SELECT * FROM online_payments WHERE company_id = ? AND status = 'paid' AND mode != 'sandbox' AND posted_at IS NULL AND (claimed_at IS NULL OR claimed_at < ?) ORDER BY paid_at LIMIT 50").bind(ctx.companyId, stale).all()
     : await db.prepare('SELECT * FROM online_payments WHERE company_id = ? AND created_at > ? ORDER BY created_at DESC LIMIT 500').bind(ctx.companyId, new Date(Date.now() - Math.min(366, Math.max(1, Number(query.get('days')) || 60)) * 864e5).toISOString()).all();
   return json(results.map((r) => ({
     ...viewOf(r), pid: String(r.person_id).split(':').slice(1).join(':'), member_no: r.member_no, name: r.name, mode: r.mode,
@@ -187,7 +200,7 @@ async function claim({ env, ctx, params }) {
   staff(ctx);
   if (!canEdit(ctx)) throw forbidden();
   const stale = new Date(Date.now() - CLAIM_MINUTES * 60e3).toISOString();
-  const r = await env.DB.prepare("UPDATE online_payments SET claimed_at = ? WHERE id = ? AND company_id = ? AND status = 'paid' AND posted_at IS NULL AND (claimed_at IS NULL OR claimed_at < ?)")
+  const r = await env.DB.prepare("UPDATE online_payments SET claimed_at = ? WHERE id = ? AND company_id = ? AND status = 'paid' AND mode != 'sandbox' AND posted_at IS NULL AND (claimed_at IS NULL OR claimed_at < ?)")
     .bind(nowIso(), params.id, ctx.companyId, stale).run();
   return json({ ok: !!r.meta.changes });
 }
@@ -212,7 +225,32 @@ async function officeCheck({ env, ctx, params }) {
   return json(viewOf(await refresh(env, db, row)));
 }
 
+// The internet charges / convenience fee members pay on top: the owner (or anyone who may change the settings)
+// can switch it off for an offer and on again, and change the %.
+async function feeGet({ env, ctx }) {
+  staff(ctx);
+  const co = await companyOf(env.DB, ctx.companyId);
+  const cf = cashfreeOf(env, co.code);
+  return json({ pct: co.feeRate, off: co.feeOff, charged: co.feePct, gateway: cf ? cf.mode : null });
+}
+
+async function feeSet({ request, env, ctx }) {
+  requirePerm(ctx, 'settings', 'edit');
+  const b = await readBody(request);
+  const pct = Math.round(Number(b.pct) * 100) / 100;
+  if (!Number.isFinite(pct) || pct < 0 || pct > 10) throw bad('Enter the fee as a % from 0 to 10.');
+  const off = b.off === true;
+  const db = env.DB;
+  await db.batch([
+    db.prepare("UPDATE companies SET settings_json = json_set(json_set(COALESCE(settings_json, '{}'), '$.payFeePct', ?), '$.payFeeOff', json(?)) WHERE id = ?").bind(pct, off ? 'true' : 'false', ctx.companyId),
+    auditStatement(db, ctx, 'update', 'companies', ctx.companyId, off ? `Online payments: convenience fee switched OFF (members pay no fee; ${pct}% kept for later)` : `Online payments: convenience fee ON at ${pct}%`),
+  ]);
+  return json({ pct, off, charged: off ? 0 : pct });
+}
+
 export const payRoutes = [
+  ['GET', '/api/online-payments/fee', feeGet],
+  ['POST', '/api/online-payments/fee', feeSet],
   ['POST', '/api/member/pay', startPay, { member: true }],
   ['POST', '/api/member/pay/:id/check', memberCheck, { member: true }],
   ['POST', '/api/pay/cashfree/:code', webhook, { public: true }],

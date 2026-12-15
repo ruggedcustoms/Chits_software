@@ -4,6 +4,7 @@
 //   CF_SHAKAMBARI_APP_ID   the App ID (x-client-id)
 //   CF_SHAKAMBARI_SECRET   the Secret Key (x-client-secret); also signs the webhook messages
 //   CF_SHAKAMBARI_MODE     "sandbox" for test keys, "production" for live keys (production if not set)
+//   CF_SHAKAMBARI_TESTERS  with test keys, the mobile numbers that may pay (nobody else sees paying online)
 // The secret is never sent to a browser.
 
 import { HttpError } from './http.js';
@@ -22,6 +23,9 @@ export function cashfreeOf(env, code) {
   // CF_TEST_BASE: only for testing on a developer's computer (a fake Cashfree); never set on the live server.
   return { appId, secret, mode, base: env.CF_TEST_BASE || BASE[mode] };
 }
+
+// With test keys only these members may pay: CF_<CODE>_TESTERS, their 10-digit mobile numbers, comma separated.
+export const testersOf = (env, code) => String(env[keyOf(code) + '_TESTERS'] || '').split(',').map((x) => x.replace(/\D/g, '').slice(-10)).filter(Boolean);
 
 async function call(cf, method, path, body) {
   let r;

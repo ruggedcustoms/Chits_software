@@ -1325,8 +1325,18 @@
   // One computer at a time: the server hands each payment to the computer that claims it first.
   let OPAY = null, opBusy = false;
   const opCan = () => SH.on && SH.st && (SH.st.me.perms.all || SH.st.me.perms.receipts);
-  async function opLoad() { if (!opCan()) return; try { OPAY = await api('GET', '/online-payments?days=90'); } catch (e) { OPAY = null; } }
+  async function opLoad() { if (!opCan()) return; try { OPAY = await api('GET', '/online-payments?days=90'); } catch (e) { OPAY = null; } if (!OPFEE) await opFeeLoad(); }
   window.cmOnlinePays = () => (SH.on ? OPAY : null);
+  // the convenience fee members pay on top: { pct, off, charged }, and who may change it
+  let OPFEE = null;
+  async function opFeeLoad() { if (!opCan()) return; try { OPFEE = await api('GET', '/online-payments/fee'); } catch (e) { OPFEE = null; } }
+  window.cmPayFee = () => (SH.on ? OPFEE : null);
+  window.cmPayFeeCan = () => !!(SH.on && SH.st && (SH.st.me.perms.all || SH.st.me.perms.settings === 'edit'));
+  window.cmPayFeeSet = async (pct, off) => {
+    try { OPFEE = await api('POST', '/online-payments/fee', { pct, off }); note(off ? 'Convenience fee switched off. Members pay no fee until you switch it on.' : 'Convenience fee on: members pay ' + pct + '% on top.', 'ok'); }
+    catch (e) { note(e.message, 'bad'); }
+    render();
+  };
   window.cmOnlineReload = () => opLoad().then(() => render());
   window.cmOnlineCheck = async (id) => { try { await api('POST', '/online-payments/' + encodeURIComponent(id) + '/check'); } catch (e) { note(e.message, 'bad'); } await opLoad(); render(); };
   async function opSaved() {
