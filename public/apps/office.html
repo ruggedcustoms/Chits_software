@@ -4776,7 +4776,7 @@ function fdlPrint(){const R=F.fdl||{},m=[[!String(R.gn||'').trim(),'chit group n
    are printed (the Kannada lines are left for hand-filling if needed), filled in from the group, the enrolment and the member; every value can be changed before printing. Positions were
    measured from the scanned form; Move right / Move down (per page) are kept on this computer. */
 const agrSet=()=>{try{return JSON.parse(localStorage.getItem('cm-agr')||'{}')}catch(e){return{}}};
-function agrSave(k,v){const o=agrSet();o[k]=/^[xy][14]$/.test(k)?num(v):v;localStorage.setItem('cm-agr',JSON.stringify(o));rrK()}
+function agrSave(k,v){const o=agrSet();o[k]=/^[xys][14]$/.test(k)?num(v):v;localStorage.setItem('cm-agr',JSON.stringify(o));rrK()}
 const agrOrd=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
 function agrAuto(g,t){const e=enrollOf(g.id,t)||{},p=P(e.pid)||{},mine=S.enrolls.filter(x=>x.gid===g.id&&x.pid===e.pid&&enrollOf(g.id,x.ticket)===x).map(x=>+x.ticket).sort((a,b)=>a-b);
  const a1=S.auctions.filter(a=>a.gid===g.id&&!a.dis&&!a.cancel).sort((a,b)=>a.no-b.no)[0],dob=p.dob||'',age=dob?Math.floor((new Date(today())-new Date(dob))/31557600000):'';
@@ -4790,8 +4790,8 @@ function agrPage(){const R=F.agr||(F.agr={pg:'both'}),st=agrSet(),gs=S.groups.fi
  if(e&&!R.v)R.v=agrAuto(g,R.t);const V=Object.assign({},R.v||{}),tm=st.tm!=null?st.tm:'';
  const d=V.dt||'',dy=d?agrOrd(+d.slice(8,10)):'',mo=d?new Date(d+'T00:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'}):'';
  const fsz=(s,w)=>{const n=String(s||'').length,c=w/2.05;return n>c*1.35?8:n>c*1.1?9.5:n>c?10.5:12};
- const T=(pg,x,y,s,o={})=>{const ox=num(st['x'+pg]),oy=num(st['y'+pg]),w=o.w||60,fs=o.fs||Math.min(12,fsz(s,w));if(s==null||s==='')return'';
-  return`<div class="av" style="left:${(x-(o.c?w/2:0)+ox).toFixed(1)}mm;top:${(y-fs*0.2646*0.82+oy).toFixed(1)}mm;width:${w}mm;font-size:${fs}px;${o.c?'text-align:center;':''}">${esc(s)}</div>`};
+ const T=(pg,x,y,s,o={})=>{const ox=num(st['x'+pg]),oy=num(st['y'+pg]),k=(num(st['s'+pg])||100)/100,w=o.w||60,fs=o.fs||Math.min(12,fsz(s,w));if(s==null||s==='')return'';
+  return`<div class="av" style="left:${((x-(o.c?w/2:0))*k+ox).toFixed(1)}mm;top:${((y-fs*0.2646*0.82)*k+oy).toFixed(1)}mm;width:${(w*k).toFixed(1)}mm;font-size:${(fs*k).toFixed(2)}px;${o.c?'text-align:center;':''}">${esc(s)}</div>`};
  const L=(x,y,t)=>`<div class="al noprint" style="left:${x}mm;top:${(y-3).toFixed(1)}mm">${t}</div>`;
  const fld=(k,lab,cls)=>`<label class="f${cls?' '+cls:''}">${lab}<input value="${esc(V[k]||'')}" onchange="F.agr.v.${k}=this.value;rrK()"></label>`;
  const first=[V.first,tm].filter(Boolean).join(' ');
@@ -4820,9 +4820,9 @@ function agrPage(){const R=F.agr||(F.agr={pg:'both'}),st=agrSet(),gs=S.groups.fi
  <div class="row" style="margin-top:8px"><button class="btn" ${e?'':'disabled'} onclick="doPrint()">Print agreement</button>${e?`<button class="btn g" onclick="agrMark()">Mark signed agreement received</button>`:''}<button class="btn g" onclick="go('menu','reports',(catsOf('reports').find(c=>c.n==='Notices')||{i:0}).i)">Back</button></div>
  <p class="muted" id="phint">${e?(e.agreement?'This ticket\'s signed agreement was received'+(e.agreementOn?' on '+dmy(e.agreementOn):'')+'.':'')+(V.age?'':' The subscriber\'s age is not saved; type it under "Change what is printed" if you want it printed.'):'Choose a group and a ticket.'} If the print dialog does not open, use your browser's Print command (Ctrl+P, or Cmd+P on a Mac).</p>
  <details style="margin-top:8px" ${F.agrPos?'open':''} ontoggle="F.agrPos=this.open"><summary>Auction time and position on the paper</summary><div class="fg" style="margin-top:8px"><label class="f">Auction time (printed after the first auction date)<input value="${esc(tm)}" placeholder="e.g. 11:00 AM" onchange="agrSave('tm',this.value.trim())"></label>
- <label class="f">Page 1: move right (mm)<input type="number" step="0.5" value="${num(st.x1)}" onchange="agrSave('x1',this.value)"></label><label class="f">Page 1: move down (mm)<input type="number" step="0.5" value="${num(st.y1)}" onchange="agrSave('y1',this.value)"></label>
- <label class="f">Page 4: move right (mm)<input type="number" step="0.5" value="${num(st.x4)}" onchange="agrSave('x4',this.value)"></label><label class="f">Page 4: move down (mm)<input type="number" step="0.5" value="${num(st.y4)}" onchange="agrSave('y4',this.value)"></label></div>
- <p class="muted">Print one on plain paper first and hold it against a printed agreement. If the values do not sit on the dotted lines, move them here (a minus number moves left or up). These settings are kept on this computer.</p></details></div></div>
+ <label class="f">Page 1: size (%)<input type="number" step="0.5" value="${num(st.s1)||100}" onchange="agrSave('s1',this.value)"></label><label class="f">Page 1: move right (mm)<input type="number" step="0.5" value="${num(st.x1)}" onchange="agrSave('x1',this.value)"></label><label class="f">Page 1: move down (mm)<input type="number" step="0.5" value="${num(st.y1)}" onchange="agrSave('y1',this.value)"></label>
+ <label class="f">Page 4: size (%)<input type="number" step="0.5" value="${num(st.s4)||100}" onchange="agrSave('s4',this.value)"></label><label class="f">Page 4: move right (mm)<input type="number" step="0.5" value="${num(st.x4)}" onchange="agrSave('x4',this.value)"></label><label class="f">Page 4: move down (mm)<input type="number" step="0.5" value="${num(st.y4)}" onchange="agrSave('y4',this.value)"></label></div>
+ <p class="muted">Print one on plain paper first and hold it against a printed agreement. If the values are spread too close together or too far apart (worse toward the bottom of the page), the printer resized the page: first choose paper 8 x 13 in and Scale 100% in the print dialog; if it still happens, change Size here (bigger than 100 spreads them out). Then use Move right / down for what is left (a minus number moves left or up). These settings are kept on this computer.</p></details></div></div>
  ${e?p1+p4:''}`}
 function fdlPage(){const R=F.fdl||(F.fdl={}),gn=String(R.gn||'').trim();
  if(!R.bk||!S.bankAccts.some(b=>b.id===R.bk)){const bk=S.bankAccts.find(b=>/indian/i.test(b.bank))||S.bankAccts[0];R.bk=bk?bk.id:''}
