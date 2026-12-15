@@ -850,6 +850,7 @@
     if (st.me.perms.all || st.me.perms.members) { try { await shApLoad(); } catch (e) { console.warn('Member app logins not loaded', e); } }
     await sdLoad();
     mvSoon(8000);
+    setTimeout(opTick, 5000);
   }
 
   // ---- saving ----
@@ -1104,7 +1105,7 @@
         next, time: g.aTimeFrom || '', venue: g.venue || '', closed: gIsClosed(g), ac: acLite(g, e.ticket), rateNps: S.penNPS == null ? 1.2 : num(S.penNPS), ratePs: S.penPS == null ? 1.5 : num(S.penPS), perYear: false,
         advance: r2(L.advance), penaltyDue: r2(L.penDue), rows, auc: as.map((a) => ({ no: a.no, date: a.date, bid: num(a.bid), div: num(a.div), ticket: a.ticket })), prize, docs: null });
       rcsOf(g.id, e.ticket).filter((r) => !r.cancel && !r.dis).forEach((r) => receipts.push({ id: r.id, no: rcNo(r), seq: r.no, date: r.date, chit: e.id, group: g.name, ticket: e.ticket,
-        mode: r.mode, insts: r.insts || [], amount: r2(subOf(r)), penalty: num(r.penalty), other: r2(num(r.enrolFee) + num(r.bankCharge) + num(r.otherCharge) + num(r.incCharge)), total: num(r.amount) }));
+        mode: r.mode, insts: r.insts || [], amount: r2(subOf(r)), penalty: num(r.penalty), other: r2(num(r.enrolFee) + num(r.bankCharge) + num(r.otherCharge) + num(r.incCharge) + num(r.conv)), total: num(r.amount) }));
     });
     chits.sort((a, b) => a.group.localeCompare(b.group) || a.ticket - b.ticket);
     receipts.sort((a, b) => b.date.localeCompare(a.date) || b.seq - a.seq);
@@ -1319,6 +1320,43 @@
     try { SDOCS = await api('GET', '/member-docs'); } catch (e) { SDOCS = null; }
   }
   window.cmDocsPending = () => (SH.on && SDOCS ? SDOCS.filter((d) => d.status === 'Pending') : []);
+  // Online payments members made in the member app (Cashfree). Each paid one becomes receipts here, one per ticket
+  // (window.opPost in office.html), and is marked done on the server only after those receipts are saved there.
+  // One computer at a time: the server hands each payment to the computer that claims it first.
+  let OPAY = null, opBusy = false;
+  const opCan = () => SH.on && SH.st && (SH.st.me.perms.all || SH.st.me.perms.receipts);
+  async function opLoad() { if (!opCan()) return; try { OPAY = await api('GET', '/online-payments?days=90'); } catch (e) { OPAY = null; } }
+  window.cmOnlinePays = () => (SH.on ? OPAY : null);
+  window.cmOnlineReload = () => opLoad().then(() => render());
+  window.cmOnlineCheck = async (id) => { try { await api('POST', '/online-payments/' + encodeURIComponent(id) + '/check'); } catch (e) { note(e.message, 'bad'); } await opLoad(); render(); };
+  async function opSaved() {
+    for (let i = 0; i < 60; i++) {
+      if (!SH.busy && !SH.offline && SH.base && !diff(SH.base, S).length) return true;
+      if (!SH.busy) shPush();
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    return false;
+  }
+  async function opTick() {
+    if (!opCan() || !SH.canEdit || opBusy || typeof window.opPost !== 'function') return;
+    opBusy = true;
+    let made = 0;
+    try {
+      const todo = await api('GET', '/online-payments?todo=1');
+      for (const p of todo) {
+        const c = await api('POST', '/online-payments/' + encodeURIComponent(p.id) + '/claim');
+        if (!c.ok) continue;
+        const res = window.opPost(p);
+        if (!res || !res.ok) { console.warn('Online payment not posted', p.id, res && res.why); continue; }
+        if (!(await opSaved())) break;
+        await api('POST', '/online-payments/' + encodeURIComponent(p.id) + '/posted', { receipts: window.opRnos(p.id) });
+        made++;
+      }
+    } catch (e) { console.warn('Online payments', e); }
+    opBusy = false;
+    if (made || OPAY == null) { await opLoad(); if (made) { flash = { t: made + ' online payment' + (made > 1 ? 's' : '') + ' from the member app made into receipts.', k: 'ok' }; safeRender(); } }
+  }
+  setInterval(opTick, 60000);
   window.cmDocsFor = (eid) => (SH.on && SDOCS ? SDOCS.filter((d) => d.enrollment_id === eid) : null);
   // Member app logins as the office's Customer app logins page shows them.
   async function shApLoad() {

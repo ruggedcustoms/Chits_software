@@ -7,6 +7,7 @@ import { auditStatement } from '../lib/books.js';
 import { monthsLate } from '../lib/calc.js';
 import { ledgerFor, loadGroupState, memberCode } from '../lib/state.js';
 import { companyIdFrom } from './auth.js';
+import { payInfo } from './pay.js';
 
 const parse = (s) => {
   try { return JSON.parse(s || '{}'); } catch { return {}; }
@@ -233,6 +234,7 @@ async function home({ env, ctx }) {
         id: x.id, type: x.doc_type, other: x.other_name || '', file: x.file_name || '', mime: x.mime, size: x.size, status: x.status, reason: x.reason || '', at: x.submitted_at,
       })) : null;
     }
+    Object.assign(d, await payInfo(env, db, ctx.companyId, pid));
     return json(d);
   }
   const [company, person, addresses, enrolls, branches, photo, docRows] = await db.batch([
