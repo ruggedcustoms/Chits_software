@@ -4772,7 +4772,8 @@ function fdlSave(k,v,b){const o=fdlSet();if(b){o[k]=o[k]||{};o[k][b]=v}else o[k]
 function fdlPrint(){const R=F.fdl||{},m=[[!String(R.gn||'').trim(),'chit group name','fdl_gn'],[!String(R.chq||'').trim(),'cheque no.','fdl_chq'],[!R.cd,'cheque date','fdl_cd'],[!(num(R.amt)>0),'FD amount','fdl_amt'],[!(num(R.per)>0),'FD period','fdl_per']].filter(x=>x[0]);
  if(m.length){note('Enter the '+m.map(x=>x[1]).join(', ')+' before printing.','bad');const e=$(m[0][2]);e&&e.focus();return}doPrint()}
 /* The FD is opened before the group exists (FD, then PSO from the RCS, then the group is created), so the group name is typed. */
-/* Chit agreement (Section 6): the company's printed 4-page agreement on 8 x 13 inch paper. Only the English blanks of pages 1 and 4
+/* Chit agreement (Section 6): the company's printed 4-page agreement on 8.5 x 13.5 inch paper (printed as Legal, 8.5 x 14 in, top-aligned).
+   Positions were measured on a scan taken as 203.2 x 330.2 mm and are stretched to the real 215.9 x 342.9 mm page (AGX, AGY). Only the English blanks of pages 1 and 4
    are printed (the Kannada lines are left for hand-filling if needed), filled in from the group, the enrolment and the member; every value can be changed before printing. Positions were
    measured from the scanned form; Move right / Move down (per page) are kept on this computer. */
 const agrSet=()=>{try{return JSON.parse(localStorage.getItem('cm-agr')||'{}')}catch(e){return{}}};
@@ -4785,14 +4786,15 @@ function agrAuto(g,t){const e=enrollOf(g.id,t)||{},p=P(e.pid)||{},mine=S.enrolls
   amt:amt(g.amount),age:age===''?'':String(age),mob:pmob(p),first:dd(a1?a1.date:g.start),nom:e.nomName||'',nomAge:e.nomAge||'',nomRel:e.nomRel||'',n:String(g.n||''),dt:e.agreementOn||today()}}
 function agrPick(k,v){const R=F.agr;R[k]=v;if(k==='gid'){R.t=''}if(k==='gid'||k==='t')R.v=null;rrK()}
 function agrMark(){const R=F.agr||{},g=G(R.gid),e=g&&enrollOf(g.id,R.t);if(!e)return;e.agreement=true;e.agreementOn=(R.v&&R.v.dt)||today();log('Chit agreement received: '+g.name+' ticket '+R.t);save();note('Marked: signed agreement received on '+dmy(e.agreementOn)+'.')}
+const AGX=215.9/203.2,AGY=342.9/330.2;
 function agrPage(){const R=F.agr||(F.agr={pg:'both'}),st=agrSet(),gs=S.groups.filter(g=>!gIsClosed||!gIsClosed(g)).sort((a,b)=>(a.name||'').localeCompare(b.name||'',undefined,{numeric:true})),g=G(R.gid);
  const tks=g?S.enrolls.filter(e=>e.gid===g.id&&e.pid&&enrollOf(g.id,e.ticket)===e).sort((a,b)=>a.ticket-b.ticket):[],e=g&&R.t?enrollOf(g.id,R.t):null;
  if(e&&!R.v)R.v=agrAuto(g,R.t);const V=Object.assign({},R.v||{}),tm=st.tm!=null?st.tm:'';
  const d=V.dt||'',dy=d?agrOrd(+d.slice(8,10)):'',mo=d?new Date(d+'T00:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'}):'';
  const fsz=(s,w)=>{const n=String(s||'').length,c=w/2.05;return n>c*1.35?8:n>c*1.1?9.5:n>c?10.5:12};
  const T=(pg,x,y,s,o={})=>{const ox=num(st['x'+pg]),oy=num(st['y'+pg]),k=(num(st['s'+pg])||100)/100,w=o.w||60,fs=o.fs||Math.min(12,fsz(s,w));if(s==null||s==='')return'';
-  return`<div class="av" style="left:${((x-(o.c?w/2:0))*k+ox).toFixed(1)}mm;top:${((y-fs*0.2646*0.82)*k+oy).toFixed(1)}mm;width:${(w*k).toFixed(1)}mm;font-size:${(fs*k).toFixed(2)}px;${o.c?'text-align:center;':''}">${esc(s)}</div>`};
- const L=(x,y,t)=>`<div class="al noprint" style="left:${x}mm;top:${(y-3).toFixed(1)}mm">${t}</div>`;
+  return`<div class="av" style="left:${((x*AGX-(o.c?w*AGX/2:0))*k+ox).toFixed(1)}mm;top:${((y*AGY-fs*0.2646*0.82)*k+oy).toFixed(1)}mm;width:${(w*AGX*k).toFixed(1)}mm;font-size:${(fs*k).toFixed(2)}px;${o.c?'text-align:center;':''}">${esc(s)}</div>`};
+ const L=(x,y,t)=>`<div class="al noprint" style="left:${(x*AGX).toFixed(1)}mm;top:${(y*AGY-3).toFixed(1)}mm">${t}</div>`;
  const fld=(k,lab,cls)=>`<label class="f${cls?' '+cls:''}">${lab}<input value="${esc(V[k]||'')}" onchange="F.agr.v.${k}=this.value;rrK()"></label>`;
  const first=[V.first,tm].filter(Boolean).join(' ');
  const p1=`<div class="agp${R.pg==='4'?' agskip':''}"><div class="agn noprint">Page 1</div>
@@ -4807,10 +4809,10 @@ function agrPage(){const R=F.agr||(F.agr={pg:'both'}),st=agrSet(),gs=S.groups.fi
   ${L(12,91.6,'DRC/CR/CFS/ ... dated ...')}${T(4,35,94.8,V.pso,{w:60})}${T(4,109,94.8,V.psoDt,{w:46})}
   ${L(12,103,'on this date')}${T(4,78,99.1,d?dmy(d):'',{w:22})}
   ${L(12,164.5,'the ... day of ...')}${T(4,18,167.7,dy,{w:32})}${T(4,65,167.7,mo,{w:23})}</div>`;
- return`<style>@page{size:8in 13in;margin:0}.agp{position:relative;width:203.2mm;height:330.2mm;margin:12px auto;background:#fff;color:#000;box-shadow:0 0 0 1px #bbb,0 4px 18px rgba(0,0,0,.12);overflow:hidden;font-family:Arial,Helvetica,sans-serif;break-after:page;page-break-after:always}
+ return`<style>@page{size:legal portrait;margin:0}.agp{position:relative;width:215.9mm;height:355.6mm;margin:12px auto;background:#fff;color:#000;box-shadow:0 0 0 1px #bbb,0 4px 18px rgba(0,0,0,.12);overflow:hidden;font-family:Arial,Helvetica,sans-serif;break-after:page;page-break-after:always}
  .agp .av{position:absolute;line-height:1;font-weight:700;white-space:nowrap;overflow:hidden}.agp .al{position:absolute;font:10px sans-serif;color:#9aa;white-space:nowrap}.agp .agn{position:absolute;top:4mm;right:6mm;font:11px sans-serif;color:#999}
  @media print{.agp{margin:0;box-shadow:none}.agp.agskip{display:none}.agp:last-of-type{break-after:auto;page-break-after:auto}body,main,.bd,.shell{margin:0!important;padding:0!important}}@media screen{.agp.agskip{opacity:.35}}</style>
- <div class="noprint"><h1>Chit agreement (preprinted form)</h1><p class="sub">Prints a member's details into the blanks of your printed Chit Agreement (Section 6). Put the agreement in the printer, and in the print dialog choose paper 8 x 13 in (add it as a custom size if it is not listed), Margins: None, Scale 100%.</p>
+ <div class="noprint"><h1>Chit agreement (preprinted form)</h1><p class="sub">Prints a member's details into the blanks of your printed Chit Agreement (Section 6). Put the agreement in the printer, and in the print dialog choose paper Legal (8.5 x 14 in; the form is 8.5 x 13.5 in, the last half inch stays blank), Margins: None, Scale 100% (not Fit to page).</p>
  <div class="card"><div class="fg"><label class="f">Chit group<select onchange="agrPick('gid',this.value)"><option value="">Choose a group</option>${gs.map(x=>`<option value="${x.id}" ${x.id===R.gid?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
  <label class="f">Ticket<select onchange="agrPick('t',this.value)" ${g?'':'disabled'}><option value="">Choose a ticket</option>${tks.map(x=>`<option value="${x.ticket}" ${String(x.ticket)===String(R.t)?'selected':''}>${x.ticket} - ${esc(pnn(x.pid))}</option>`).join('')}</select></label>
  <label class="f">Agreement date<input type="date" value="${esc(V.dt||'')}" ${e?'':'disabled'} onchange="F.agr.v.dt=this.value;rrK()"></label>
@@ -4822,7 +4824,7 @@ function agrPage(){const R=F.agr||(F.agr={pg:'both'}),st=agrSet(),gs=S.groups.fi
  <details style="margin-top:8px" ${F.agrPos?'open':''} ontoggle="F.agrPos=this.open"><summary>Auction time and position on the paper</summary><div class="fg" style="margin-top:8px"><label class="f">Auction time (printed after the first auction date)<input value="${esc(tm)}" placeholder="e.g. 11:00 AM" onchange="agrSave('tm',this.value.trim())"></label>
  <label class="f">Page 1: size (%)<input type="number" step="0.5" value="${num(st.s1)||100}" onchange="agrSave('s1',this.value)"></label><label class="f">Page 1: move right (mm)<input type="number" step="0.5" value="${num(st.x1)}" onchange="agrSave('x1',this.value)"></label><label class="f">Page 1: move down (mm)<input type="number" step="0.5" value="${num(st.y1)}" onchange="agrSave('y1',this.value)"></label>
  <label class="f">Page 4: size (%)<input type="number" step="0.5" value="${num(st.s4)||100}" onchange="agrSave('s4',this.value)"></label><label class="f">Page 4: move right (mm)<input type="number" step="0.5" value="${num(st.x4)}" onchange="agrSave('x4',this.value)"></label><label class="f">Page 4: move down (mm)<input type="number" step="0.5" value="${num(st.y4)}" onchange="agrSave('y4',this.value)"></label></div>
- <p class="muted">Print one on plain paper first and hold it against a printed agreement. If the values are spread too close together or too far apart (worse toward the bottom of the page), the printer resized the page: first choose paper 8 x 13 in and Scale 100% in the print dialog; if it still happens, change Size here (bigger than 100 spreads them out). Then use Move right / down for what is left (a minus number moves left or up). These settings are kept on this computer.</p></details></div></div>
+ <p class="muted">Print one on plain paper first and hold it against a printed agreement. If the values are spread too close together or too far apart (worse toward the bottom of the page), the printer resized the page: first choose paper Legal and Scale 100% in the print dialog; if it still happens, change Size here (bigger than 100 spreads them out). Then use Move right / down for what is left (a minus number moves left or up). These settings are kept on this computer.</p></details></div></div>
  ${e?p1+p4:''}`}
 function fdlPage(){const R=F.fdl||(F.fdl={}),gn=String(R.gn||'').trim();
  if(!R.bk||!S.bankAccts.some(b=>b.id===R.bk)){const bk=S.bankAccts.find(b=>/indian/i.test(b.bank))||S.bankAccts[0];R.bk=bk?bk.id:''}
