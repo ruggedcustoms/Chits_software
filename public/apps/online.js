@@ -1158,19 +1158,26 @@
   const AV = { hashes: null, off: false };
   // S.agOwn: each agent sees only the tickets naming them as collection agent. Otherwise (the default) every agent sees every
   // subscriber: the full list is sent once, in parts '__all0', '__all1'..., and each agent's own list only says how many parts to read.
+  // Running groups, and groups that ended (last installment date passed) in the last 6 months, for tickets that still owe.
+  // A group the office closed by hand (settled) is left out.
+  const AG_ENDED_MONTHS = 6;
   function agentMembers(apid) {
     const td0 = today(), members = [];
+    const since = (() => { const d = new Date(td0 + 'T00:00:00'); d.setMonth(d.getMonth() - AG_ENDED_MONTHS); return d.toISOString().slice(0, 10); })();
     S.enrolls.filter((e) => (apid == null || e.cagent === apid) && e.pid && e.pid !== 'CO').forEach((e) => {
       const g = G(e.gid), p = P(e.pid);
-      if (!g || !p || gIsClosed(g)) return;
+      if (!g || !p || g.closed) return;
+      const ended = gIsClosed(g);
+      if (ended && !(gTerm(g) >= since)) return;
       const L = ledger(g, e.ticket);
       if (!L) return;
       const dueBy = dueByFn(g), pen = {};
       (L.penRows || []).forEach((x) => { if (!x.on) pen[x.no] = (pen[x.no] || 0) + x.pen; });
       const dues = L.rows.filter((r) => r.due - r.paid > 0.005 && (dueBy(r.date) || r.date || '9') <= td0)
         .map((r) => ({ no: r.no, date: dueBy(r.date) || r.date, amt: r2(r.due - r.paid), pen: r2(pen[r.no] || 0) }));
+      if (ended && !dues.length) return;
       const rs = rcsOf(g.id, e.ticket).filter((r) => !r.cancel && !r.dis).map((r) => r.date).sort();
-      members.push({ pid: e.pid, gid: g.id, t: e.ticket, name: p.name || '', mob: pmob(p) || '', group: g.name, inst: chitInst(g), ps: !!wonAuction(g.id, e.ticket),
+      members.push({ ended: ended ? gTerm(g) : undefined, pid: e.pid, gid: g.id, t: e.ticket, name: p.name || '', mob: pmob(p) || '', group: g.name, inst: chitInst(g), ps: !!wonAuction(g.id, e.ticket),
         area: e.area || p.area || '', addr: [p.res_door, p.res_street, p.res_addr, p.res_city].filter(Boolean).join(', '), lastPaid: rs[rs.length - 1] || '', dues });
     });
     members.sort((x, y) => x.group.localeCompare(y.group) || x.t - y.t);
