@@ -29,6 +29,17 @@ const colOut = (r) => ({
   status: r.status, receipt: r.receipt_no || '', reason: r.reason || '', at: r.created_at,
 });
 
+// The members an agent may collect from: their own list, or, when the office lets every agent see every subscriber,
+// the shared list kept in parts '__all0', '__all1'... (page.all = how many parts).
+async function membersOf(db, companyId, page) {
+  if (!page) return [];
+  if (!(page.all > 0)) return page.members || [];
+  const keys = Array.from({ length: Math.min(page.all, 50) }, (_, i) => '__all' + i);
+  const { results } = await db.prepare(`SELECT agent_key, data FROM agent_views WHERE company_id = ? AND agent_key IN (${keys.map(() => '?').join(',')})`).bind(companyId, ...keys).all();
+  const by = new Map(results.map((r) => [r.agent_key, r.data]));
+  return keys.flatMap((k) => (parse(by.get(k) || '', {}) || {}).members || []);
+}
+
 // ---- the agent ----
 
 async function home({ env, ctx }) {
@@ -50,7 +61,7 @@ async function home({ env, ctx }) {
     sent_at: v ? v.updated_at : null,
     company: (page && page.company) || { name: c.name || '', phone: c.phone || '' },
     agent: Object.assign({ name: ctx.user.name, code: ctx.user.username }, (page && page.agent) || {}),
-    members: (page && page.members) || [],
+    members: await membersOf(db, ctx.companyId, page),
     collections: cols.results.map(colOut),
     notes: notes.results.map((n) => ({ pid: n.pid, date: n.promise_date || '', note: n.note || '', at: n.created_at })),
     closed: close.results[0] || null,
@@ -65,7 +76,7 @@ async function addCollections({ request, env, ctx }) {
   const list = Array.isArray(b.collections) ? b.collections : [b];
   if (!list.length || list.length > 50) throw bad('Send 1 to 50 collections.');
   const view = await db.prepare('SELECT data FROM agent_views WHERE company_id = ? AND agent_key = ?').bind(ctx.companyId, key).first();
-  const mems = ((view && parse(view.data, {})) || {}).members || [];
+  const mems = await membersOf(db, ctx.companyId, view ? parse(view.data, null) : null);
   const stmts = [];
   const saved = [];
   for (const x of list) {
@@ -139,7 +150,8 @@ async function saveViews({ request, env, ctx }) {
     if (typeof v.pid !== 'string' || !v.pid || v.pid.length > 64 || typeof v.data !== 'string' || v.data.length > 900000) throw bad('An agent list is not in the right form.');
     const id = shadowId(c, v.pid);
     // an agent who is not a member gets a member number below zero, which no member number can clash with
-    stmts.push(db.prepare(`INSERT INTO persons (id, company_id, member_no, name, roles_json) VALUES (?, ?, -1000000000 - (SELECT count(*) FROM persons), ?, '["Agent"]')
+    // (the shared all-subscribers parts '__all0'... are not agents and get no person row)
+    if (!v.pid.startsWith('__all')) stmts.push(db.prepare(`INSERT INTO persons (id, company_id, member_no, name, roles_json) VALUES (?, ?, -1000000000 - (SELECT count(*) FROM persons), ?, '["Agent"]')
       ON CONFLICT (id) DO UPDATE SET name = excluded.name`).bind(id, c, String(v.name || '').slice(0, 200) || 'Agent'));
     stmts.push(db.prepare(`INSERT INTO agent_views (company_id, agent_key, h, data, updated_at) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT (company_id, agent_key) DO UPDATE SET h = excluded.h, data = excluded.data, updated_at = excluded.updated_at`).bind(c, v.pid, String(v.h || '').slice(0, 32), v.data, now));

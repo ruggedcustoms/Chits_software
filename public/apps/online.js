@@ -1156,11 +1156,11 @@
   }
   // ---- collection agent app: each agent's list (members whose enrolment names them as collection agent) ----
   const AV = { hashes: null, off: false };
-  function agentView(apid) {
-    const a = P(apid);
-    if (!a) return null;
+  // S.agOwn: each agent sees only the tickets naming them as collection agent. Otherwise (the default) every agent sees every
+  // subscriber: the full list is sent once, in parts '__all0', '__all1'..., and each agent's own list only says how many parts to read.
+  function agentMembers(apid) {
     const td0 = today(), members = [];
-    S.enrolls.filter((e) => e.cagent === apid && e.pid && e.pid !== 'CO').forEach((e) => {
+    S.enrolls.filter((e) => (apid == null || e.cagent === apid) && e.pid && e.pid !== 'CO').forEach((e) => {
       const g = G(e.gid), p = P(e.pid);
       if (!g || !p || gIsClosed(g)) return;
       const L = ledger(g, e.ticket);
@@ -1174,8 +1174,21 @@
         area: e.area || p.area || '', addr: [p.res_door, p.res_street, p.res_addr, p.res_city].filter(Boolean).join(', '), lastPaid: rs[rs.length - 1] || '', dues });
     });
     members.sort((x, y) => x.group.localeCompare(y.group) || x.t - y.t);
-    return { as_of: td0, company: { name: S.company || '', phone: S.coPhone || S.coMobile || '' },
-      agent: { name: a.name || '', mobile: pmob(a) || '', area: a.area || '' }, members };
+    return members;
+  }
+  function agentView(apid, parts) {
+    const a = P(apid);
+    if (!a) return null;
+    return { as_of: today(), company: { name: S.company || '', phone: S.coPhone || S.coMobile || '' },
+      agent: { name: a.name || '', mobile: pmob(a) || '', area: a.area || '' }, members: parts ? [] : agentMembers(apid), all: parts || undefined };
+  }
+  // the full list in parts of about 700 KB each
+  function agentAllParts() {
+    const ms = agentMembers(null), parts = [];
+    let cur = [], size = 0;
+    ms.forEach((m) => { const n = JSON.stringify(m).length + 1; if (cur.length && size + n > 700000) { parts.push(cur); cur = []; size = 0; } cur.push(m); size += n; });
+    parts.push(cur);
+    return parts.map((members, i) => ({ pid: '__all' + i, name: '', data: JSON.stringify({ as_of: today(), members }) }));
   }
   // Sends the lists of these agents (default: every agent) that changed since they were last sent.
   async function avPublish(pids, force) {
@@ -1186,21 +1199,36 @@
     }
     const ids = pids || S.persons.filter((p) => (p.roles || []).includes('agent')).map((p) => p.id);
     const out = [];
+    let nParts = 0;
+    if (!S.agOwn && ids.length) {
+      const parts = agentAllParts();
+      nParts = parts.length;
+      parts.forEach((x) => { x.h = fnv(x.data); if (force || AV.hashes.get(x.pid) !== x.h) out.push(x); });
+    }
     for (const pid of ids) {
-      const v = agentView(pid);
+      const v = agentView(pid, nParts);
       if (!v) continue;
       const data = JSON.stringify(v), h = fnv(data);
       if (!force && AV.hashes.get(pid) === h) continue;
       out.push({ pid, name: P(pid).name || '', h, data });
     }
-    for (let i = 0; i < out.length; i += 20) {
-      const part = out.slice(i, i + 20);
+    // the big shared parts one by one, the small per-agent lists 20 at a time
+    const big = out.filter((x) => x.pid.startsWith('__all')), small = out.filter((x) => !x.pid.startsWith('__all'));
+    for (const x of big) { await api('POST', '/agent-views', { views: [x] }); AV.hashes.set(x.pid, x.h); }
+    for (let i = 0; i < small.length; i += 20) {
+      const part = small.slice(i, i + 20);
       await api('POST', '/agent-views', { views: part });
       part.forEach((x) => AV.hashes.set(x.pid, x.h));
     }
     return out.length;
   }
   window.cmAvPublish = avPublish;
+  window.cmAgAll = async (on) => {
+    if (on) delete S.agOwn; else S.agOwn = true;
+    log(on ? 'Collection agent app: every agent sees all the subscribers' : 'Collection agent app: each agent sees only their own tickets');
+    save(); render();
+    try { await avPublish(null, true); note('Saved. The agent app shows the new list when it is opened again.'); } catch (e) { note('Saved here, but the agent lists could not be sent now: ' + e.message, 'bad'); }
+  };
 
   // ---- agent collections waiting for the office: each becomes an ordinary receipt when approved ----
   const AGC = { list: null, loading: false, cur: null };
@@ -1540,7 +1568,8 @@
       + (u.locked_until && new Date(u.locked_until) > new Date() ? '<button class="btn g sm" onclick="cmSfPatch(\'' + u.id + '\',{unlock:true},\'Unlocked.\')">Unlock</button> ' : '')
       + '<button class="btn ' + (u.active ? 'd' : 'g') + ' sm" onclick="cmSfPatch(\'' + u.id + '\',{active:' + (u.active ? 'false' : 'true') + '},\'' + (u.active ? 'Login switched off.' : 'Login switched on.') + '\')">' + (u.active ? 'Switch off' : 'Switch on') + '</button>') + '</td></tr>');
     const perms = (r) => r.perms.all ? 'Everything' : Object.entries(r.perms).filter(([k, v]) => k !== 'scope' && v).map(([k, v]) => ({ dash: 'Dashboard', groups: 'Chit groups', members: 'Members', enroll: 'Enrollment', auctions: 'Auctions', payable: 'Bid payable', receipts: 'Receipts', accounts: 'Accounts', reports: 'Reports', staff: 'Staff', settings: 'Settings', cancelRc: 'Cancel receipts', del: 'Delete records' }[k] || k) + (v === 'view' ? ' (look only)' : '')).join(', ');
-    return '<h1>Staff and roles</h1><p class="sub">Collection agents get a login with the role <b>Collection agent</b>: it opens the agent app, with only the members given to them. Each staff member signs in with their own username at <b>' + esc(signLink()) + '</b>. The logins are kept on the server, so they work on any computer.</p>' + give
+    return '<h1>Staff and roles</h1><p class="sub">Collection agents get a login with the role <b>Collection agent</b>: it opens the agent app. Each staff member signs in with their own username at <b>' + esc(signLink()) + '</b>. The logins are kept on the server, so they work on any computer.</p>' + give
+      + '<div class="card"><h2>Collection agent app</h2><label class="chk"><input type="checkbox" style="width:auto"' + (S.agOwn ? '' : ' checked') + ' onchange="cmAgAll(this.checked)"> Every collection agent sees all the subscribers</label><p class="muted" style="margin:6px 0 0">' + (S.agOwn ? 'Now: each agent sees only the tickets where they are named as the collection agent (in the enrolment).' : 'Now: every agent can collect from every subscriber. Untick to give each agent only the tickets where they are named as the collection agent.') + ' The login still needs the agent\'s name below, so the office knows who collected.</p></div>'
       + '<div class="card"><h2>New staff login</h2><div id="err" class="err" hidden></div><div class="fg">'
       + '<label class="f">Name *<input id="sf_n"></label><label class="f">Username * <small>(no spaces)</small><input id="sf_u" autocomplete="off"></label>'
       + '<label class="f">Role *<select id="sf_r">' + roles.map((r) => '<option value="' + r.id + '"' + (r.name === 'Manager' ? ' selected' : '') + '>' + esc(r.name) + '</option>').join('') + '</select></label>'
