@@ -5697,13 +5697,31 @@ const DSF=[['deepavali','Deepavali','Happy Deepavali','ದೀಪಾವಳಿ ಹ
  ['custom','Other (write your own)','Best Wishes','ಶುಭಾಶಯಗಳು','Wishing you and your family happiness and prosperity.','✨',['#1e293b','#475569','#fcd34d','#f8fafc']]];
 const DSKM='ನಿಮಗೂ ನಿಮ್ಮ ಕುಟುಂಬದವರಿಗೂ ಸುಖ, ಶಾಂತಿ ಮತ್ತು ಸಮೃದ್ಧಿ ದೊರೆಯಲಿ.';
 const dsF=k=>DSF.find(f=>f[0]===k)||DSF[0];
-const DSLAY=[['classic','Classic: centred, with a frame'],['modern','Modern: greeting at the bottom left'],['card','Card: greeting on a white card'],['band','Banner: coloured band at the top']];
+const DSSCENE={deepavali:'rows of glowing clay diyas and a colourful rangoli at the bottom, hanging lanterns and marigold garlands at the top corners, fireworks in a deep night sky, warm golden bokeh',
+ ugadi:'a mango leaf toran hanging across the top, a brass kalasha with mango leaves and coconut, neem flowers, brass lamps and marigolds on the sides, soft morning sunlight',
+ sankranti:'colourful kites flying in a bright blue sky, sugarcane stalks on both sides, a decorated pongal pot and rangoli at the bottom, golden sunrise',
+ ganesha:'a beautifully decorated Lord Ganesha idol on one side with marigold flowers, modaks and brass lamps, temple bells and garlands at the top, soft golden glow',
+ varamahalakshmi:'a decorated Goddess Lakshmi kalasha with a silk saree and gold jewellery on one side, lotus flowers, brass lamps and banana leaves, soft golden light',
+ dasara:'the illuminated Mysuru palace at night, a decorated elephant on one side, marigold garlands at the top corners, festive lights',
+ rajyotsava:'red and yellow festive drapes, the Hampi stone chariot on one side, Vidhana Soudha in the distance, red and yellow flowers',
+ ramanavami:'a temple with saffron flags, a golden bow and arrow, garlands of flowers and brass lamps on the sides, soft divine light',
+ janmashtami:'peacock feathers, a flute and a clay pot of butter on one side, hanging flower garlands, soft blue and gold light',
+ shivaratri:'a Shiva lingam with bilva leaves and a trishul on one side, temple lamps, a night sky with a crescent moon and stars',
+ holi:'bright clouds of colourful powder in pink, yellow, green and blue bursting from both sides, flower petals, joyful bright light',
+ ramzan:'a glowing crescent moon and hanging lanterns at the top, a mosque silhouette in the distance, stars, warm golden light',
+ bakrid:'a mosque at sunset in the distance, hanging lanterns and a crescent moon at the top, warm golden light',
+ christmas:'a decorated Christmas tree with gifts on the left, Santa Claus waving on the right, pine branches with red baubles and golden stars hanging at the top corners, a snowy village church in the distance, warm bokeh lights, soft snowfall',
+ newyear:'golden fireworks over a city skyline at night, golden balloons and confetti on the sides, sparkling lights',
+ independence:'the Indian tricolour flag waving on one side, India Gate in the distance, saffron, white and green swirls, marigold flowers',
+ republic:'the Indian tricolour flag waving on one side, Rashtrapati Bhavan in the distance, saffron, white and green swirls, marigold flowers',
+ custom:'elegant festive decorations with flowers, lamps and soft golden lights'};
+const DSLAY=[['festive','Festive: like a printed poster (best with an AI picture)'],['classic','Classic: centred, with a frame'],['modern','Modern: greeting at the bottom left'],['card','Card: greeting on a white card'],['band','Banner: coloured band at the top']];
 async function dsAi(){if(dsAi.busy)return;const d=dsSt();if(!window.cmApi)return note('AI pictures need the office app to be online.','bad');dsAi.busy=1;render();
- try{const r=await window.cmApi('POST','/design/ai',{festival:d.f==='custom'?'':dsF(d.f)[1],idea:d.ai||'',size:d.size});const im=await dsImg('data:image/jpeg;base64,'+r.image);if(!im)throw new Error('The picture could not be read.');
-  dsBg=im;dsAi.list=[im].concat(dsAi.list||[]).slice(0,8);dsAi.left=r.left;if(d.lay==='classic')d.lay='card';d.deco=0;log('AI picture made for a '+dsF(d.f)[1]+' poster')}catch(e){note(e.message||String(e),'bad')}
+ try{const r=await window.cmApi('POST','/design/ai',{festival:d.f==='custom'?'':dsF(d.f)[1],idea:d.ai||'',scene:DSSCENE[d.f]||'',size:d.size});const im=await dsImg('data:image/jpeg;base64,'+r.image);if(!im)throw new Error('The picture could not be read.');
+  dsBg=im;dsAi.list=[im].concat(dsAi.list||[]).slice(0,8);dsAi.left=r.left;d.lay='festive';d.deco=0;log('AI picture made for a '+dsF(d.f)[1]+' poster')}catch(e){note(e.message||String(e),'bad')}
  dsAi.busy=0;render()}
 let dsBg=null;
-function dsSet(k){const f=dsF(k),d=ut().ds;Object.assign(d,{f:k,h:f[2],k:f[3],m:f[4],km:DSKM,e:f[5],c1:f[6][0],c2:f[6][1],ac:f[6][2],ink:f[6][3]});return d}
+function dsSet(k){const f=dsF(k),d=ut().ds;Object.assign(d,{f:k,pre:/^(happy|merry)\b/i.test(f[2])?'Wishes you a':'Wishes you',h:f[2],k:f[3],m:f[4],km:DSKM,e:f[5],c1:f[6][0],c2:f[6][1],ac:f[6][2],ink:f[6][3]});return d}
 const dsSt=()=>{if(!ut().ds){ut().ds={size:'sq',lay:'classic',deco:1,ai:'',sh:{logo:1,addr:1,ph:1,mail:1,web:1}};dsSet('deepavali')}return ut().ds};
 function pageDesign(){const d=dsSt(),miss=[['Logo',S.coLogo],['Address',S.coAddr],['Phone or mobile',S.coMobile||S.coPhone],['Email',S.coEmail],['Website',S.coWeb]].filter(x=>!x[1]).map(x=>x[0]);
  const inp=(k,l,ta)=>`<label class="f${ta?' w2':''}">${l}${ta?`<textarea rows="2" oninput="ut().ds.${k}=this.value;dsDraw()">${esc(d[k]||'')}</textarea>`:`<input value="${esc(d[k]||'')}" oninput="ut().ds.${k}=this.value;dsDraw()">`}</label>`;
@@ -5717,7 +5735,7 @@ function pageDesign(){const d=dsSt(),miss=[['Logo',S.coLogo],['Address',S.coAddr
   <label class="f">Festival<select onchange="dsSet(this.value);render()">${DSF.map(f=>`<option value="${f[0]}" ${d.f===f[0]?'selected':''}>${esc(f[1])}</option>`).join('')}</select></label>
   <label class="f">Design<select onchange="ut().ds.lay=this.value;dsDraw()">${DSLAY.map(([k,l])=>`<option value="${k}" ${d.lay===k?'selected':''}>${l}</option>`).join('')}</select></label>
   <label class="f">Size<select onchange="ut().ds.size=this.value;dsDraw()">${[['sq','Square, for WhatsApp (1080 × 1080)'],['pt','Portrait (1080 × 1350)'],['st','WhatsApp status (1080 × 1920)']].map(([k,l])=>`<option value="${k}" ${d.size===k?'selected':''}>${l}</option>`).join('')}</select></label>
-  ${inp('h','Main greeting')}${inp('k','Second line (Kannada)')}${inp('m','Message',1)}${inp('km','Message in Kannada',1)}${inp('e','Picture (emoji), leave empty for none')}</div>
+  ${inp('pre','Line above the greeting (Festive design)')}${inp('h','Main greeting')}${inp('k','Second line (Kannada)')}${inp('m','Message',1)}${inp('km','Message in Kannada',1)}${inp('e','Picture (emoji), leave empty for none')}</div>
   <p class="muted" style="margin:0 0 6px">Leave a line empty to leave it off the poster.</p>
   <div class="fg">${col('c1','Background colour 1')}${col('c2','Background colour 2')}${col('ac','Greeting colour')}${col('ink','Text colour')}</div>
   <div style="display:flex;flex-wrap:wrap;margin:4px 0 8px"><label style="display:flex;gap:6px;align-items:center;margin:0 14px 6px 0"><input type="checkbox" style="width:auto" ${d.deco?'checked':''} onchange="ut().ds.deco=this.checked?1:0;dsDraw()"> Decorations</label>${ck('logo','Logo')}${ck('addr','Address')}${ck('ph','Phone')}${ck('mail','Email')}${ck('web','Website')}</div>
@@ -5738,6 +5756,8 @@ function dsMandala(x,cx,cy,R,c){x.save();x.globalAlpha=.2;x.strokeStyle=c;x.line
  for(let i=0;i<32;i++){x.save();x.translate(cx,cy);x.rotate(i*Math.PI/16);x.beginPath();x.moveTo(R*.5,0);x.quadraticCurveTo(R*.75,R*.1,R,0);x.quadraticCurveTo(R*.75,-R*.1,R*.5,0);x.stroke();x.restore()}x.restore()}
 const DSFONT='"Plus Jakarta Sans","Noto Sans Kannada","Kannada Sangam MN",system-ui,sans-serif',DSHEAD='Georgia,"Noto Serif Kannada","Kannada Sangam MN",serif';
 let dsBusy=0;
+function dsFonts(){if(dsFonts.p)return dsFonts.p;const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Great+Vibes&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap';document.head.appendChild(l);
+ dsFonts.p=new Promise(ok=>{l.onload=()=>Promise.all(['80px "Great Vibes"','600 40px "Playfair Display"','italic 500 34px "Playfair Display"'].map(f=>document.fonts.load(f).catch(()=>0))).then(ok,ok);l.onerror=ok;setTimeout(ok,4000)}).then(()=>{setTimeout(dsDraw,0)});return dsFonts.p}
 function dsBlocks(x,d,w,k,ch,ci){const L=[];const add=(t,font,sz,col,gap,mx)=>{if(!String(t||'').trim())return;x.font=font.replace('#',Math.round(sz*k)+'px');const ls=dsWrap(x,t,w).slice(0,mx);L.push({ls,font:x.font,lh:Math.round(sz*k*1.22),col,gap:Math.round(gap*k)})};
  if(d.e)L.push({emoji:d.e,sz:Math.round(150*k),lh:Math.round(175*k),gap:Math.round(18*k)});
  add(d.h,'italic 700 # '+DSHEAD,96,ch,22,3);add(d.k,'700 # '+DSFONT,52,ci,26,3);add(d.m,'500 # '+DSFONT,36,ci,16,5);add(d.km,'500 # '+DSFONT,34,ci,0,4);
@@ -5760,6 +5780,32 @@ async function dsDraw(){const cv=$('ds_cv');if(!cv)return;const my=++dsBusy,d=ds
  if(d.deco){dsMandala(x,0,0,W*.4,d.ac);dsMandala(x,W,H,W*.4,d.ac);x.save();x.fillStyle=d.ac;for(let i=0;i<60;i++){const sx=(i*397)%W,sy=(i*653+i*i*31)%H,r=1.5+(i%4);x.globalAlpha=.25+(i%5)*.08;x.beginPath();x.arc(sx,sy,r,0,Math.PI*2);x.fill()}x.restore()}
  if(d.deco&&(lay==='classic'||lay==='card')){x.save();x.strokeStyle=d.ac;x.globalAlpha=.75;x.lineWidth=4;x.strokeRect(26,26,W-52,H-52);x.lineWidth=1.5;x.strokeRect(38,38,W-76,H-76);x.restore()}
  const co=S.company||'';
+ if(lay==='festive'){dsFonts();const SC='"Great Vibes","Brush Script MT",cursive',PF='"Playfair Display",Georgia,serif',dark=d.c1,body='#3b2a1f';
+  /* soft light behind the words so they read on any picture */
+  const gl=x.createRadialGradient(W/2,H*.43,20,W/2,H*.43,W*.62);gl.addColorStop(0,'rgba(255,253,248,.92)');gl.addColorStop(.55,'rgba(255,250,240,.62)');gl.addColorStop(1,'rgba(255,250,240,0)');x.fillStyle=gl;x.fillRect(0,0,W,H);
+  /* footer: curved band with a gold edge */
+  const fl=[],ph=[S.coPhone&&d.sh.ph?'☎  '+S.coPhone:'',S.coMobile&&d.sh.ph?'📱  '+S.coMobile:''].filter(Boolean),ad=d.sh.addr&&S.coAddr?S.coAddr:'',mw=[d.sh.mail&&S.coEmail?'✉️ '+S.coEmail:'',d.sh.web&&S.coWeb?'🌐 '+S.coWeb:''].filter(Boolean).join('     ');
+  x.font='600 28px '+DSFONT;const aL=ad?dsWrap(x,'📍 '+ad,ph.length?W*.52:W-2*pad).slice(0,3):[],rows=Math.max(aL.length,ph.length),fh=60+64+rows*40+(mw?50:0)+40,fy=H-fh;
+  x.save();const fg=x.createLinearGradient(0,fy,0,H);fg.addColorStop(0,d.c1);fg.addColorStop(1,d.c2===d.c1?d.c1:d.c2);x.fillStyle=fg;x.beginPath();x.moveTo(0,fy+40);x.bezierCurveTo(W*.3,fy-30,W*.6,fy+60,W,fy);x.lineTo(W,H);x.lineTo(0,H);x.closePath();x.fill();
+  x.strokeStyle='#e7c56a';x.lineWidth=7;x.beginPath();x.moveTo(0,fy+40);x.bezierCurveTo(W*.3,fy-30,W*.6,fy+60,W,fy);x.stroke();x.restore();
+  x.textAlign='center';x.textBaseline='top';x.fillStyle='#ffffff';dsFit(x,co.toUpperCase(),W-2*pad,'800',52,DSFONT);x.fillText(co.toUpperCase(),W/2,fy+58);
+  x.save();x.fillStyle='#e7c56a';x.fillRect(pad+40,fy+58+64,W-2*pad-80,2);x.restore();
+  let ry=fy+58+64+22;x.font='600 28px '+DSFONT;x.fillStyle='#ffffff';
+  if(ph.length&&aL.length){x.textAlign='left';aL.forEach((t,i)=>x.fillText(t,pad,ry+i*40));x.save();x.fillStyle='rgba(231,197,106,.8)';x.fillRect(W*.62,ry,2,rows*40-8);x.restore();x.font='700 32px '+DSFONT;ph.forEach((t,i)=>x.fillText(t,W*.65,ry+i*44))}
+  else{[...aL,...ph].forEach((t,i)=>x.fillText(t,W/2,ry+i*40))}
+  if(mw){x.textAlign='center';x.font='600 26px '+DSFONT;x.fillStyle='#fde9b0';x.fillText(mw,W/2,ry+rows*42+8)}
+  /* logo at the top, then the greeting */
+  let top=50;if(logo){const lh=Math.min(200,H*.17),lw=Math.min(560,logo.width*lh/logo.height);x.save();x.shadowColor='rgba(255,255,255,.9)';x.shadowBlur=30;x.drawImage(logo,(W-lw)/2,top,lw,lh);x.restore();top+=lh+24}
+  const bot=fy-20,room=bot-top;let k=1;
+  const blk=k=>{const L=[],add=(t,font,sz,col,gap,mx,sp)=>{if(!String(t||'').trim())return;x.font=font.replace('#',Math.round(sz*k)+'px');const ls=dsWrap(x,sp?t.toUpperCase():t,W-2*pad-80).slice(0,mx);L.push({ls,font:x.font,lh:Math.round(sz*k*(sp?1.3:1.15)),col,gap:Math.round(gap*k),sp})};
+   add(d.pre,'600 # '+PF,34,body,14,1,1);add(d.h,'# '+SC,150,dark,18,2);add(d.k,'700 # '+DSFONT,46,body,18,2);add(d.m,'italic 500 # '+PF,34,body,12,4);add(d.km,'500 # '+DSFONT,30,body,0,3);
+   return{L,h:L.reduce((s,b)=>s+b.ls.length*b.lh+b.gap,0)}};
+  let B=blk(1);while(B.h>room&&k>.45){k-=.05;B=blk(k)}
+  let cy=top+Math.max(0,(room-B.h)/2);x.textAlign='center';x.textBaseline='top';
+  B.L.forEach((b,i)=>{x.font=b.font;x.fillStyle=b.col;x.save();if(b.sp&&x.letterSpacing!==undefined)x.letterSpacing='6px';if(i===1||b.font.includes('Great Vibes')){x.shadowColor='rgba(231,197,106,.9)';x.shadowBlur=6}
+   b.ls.forEach(t=>{x.fillText(t,W/2,cy);cy+=b.lh});x.restore();
+   if(b.sp){x.save();x.strokeStyle='#c9a24a';x.lineWidth=2;x.beginPath();x.moveTo(W/2-200,cy+2);x.lineTo(W/2-14,cy+2);x.moveTo(W/2+14,cy+2);x.lineTo(W/2+200,cy+2);x.stroke();x.fillStyle='#c9a24a';x.beginPath();x.moveTo(W/2,cy-6);x.lineTo(W/2+8,cy+2);x.lineTo(W/2,cy+10);x.lineTo(W/2-8,cy+2);x.fill();x.restore()}
+   cy+=b.gap});return}
  if(lay==='modern'){/* dark shade rising from the bottom, logo top left, text left-aligned near the bottom, contacts in one strip */
   const sg=x.createLinearGradient(0,H*.3,0,H);sg.addColorStop(0,'rgba(0,0,0,0)');sg.addColorStop(1,'rgba(0,0,0,.82)');x.fillStyle=sg;x.fillRect(0,0,W,H);
   let top=60;if(logo)top+=dsLogo(x,logo,60,60,Math.min(120,H*.1),'left').h+30;
