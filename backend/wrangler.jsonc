@@ -8,6 +8,8 @@
   // several database trips: about 18 ms each from here, against 150 ms from Mumbai. Users still connect to
   // their nearest Cloudflare location. If the database moves (for example to India), change or remove this.
   "placement": { "region": "aws:ap-northeast-1" },
+  // Workers AI: pictures for festival posters on the Designing page
+  "ai": { "binding": "AI" },
   "d1_databases": [
     {
       "binding": "DB",

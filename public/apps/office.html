@@ -5697,9 +5697,14 @@ const DSF=[['deepavali','Deepavali','Happy Deepavali','ದೀಪಾವಳಿ ಹ
  ['custom','Other (write your own)','Best Wishes','ಶುಭಾಶಯಗಳು','Wishing you and your family happiness and prosperity.','✨',['#1e293b','#475569','#fcd34d','#f8fafc']]];
 const DSKM='ನಿಮಗೂ ನಿಮ್ಮ ಕುಟುಂಬದವರಿಗೂ ಸುಖ, ಶಾಂತಿ ಮತ್ತು ಸಮೃದ್ಧಿ ದೊರೆಯಲಿ.';
 const dsF=k=>DSF.find(f=>f[0]===k)||DSF[0];
+const DSLAY=[['classic','Classic: centred, with a frame'],['modern','Modern: greeting at the bottom left'],['card','Card: greeting on a white card'],['band','Banner: coloured band at the top']];
+async function dsAi(){if(dsAi.busy)return;const d=dsSt();if(!window.cmApi)return note('AI pictures need the office app to be online.','bad');dsAi.busy=1;render();
+ try{const r=await window.cmApi('POST','/design/ai',{festival:d.f==='custom'?'':dsF(d.f)[1],idea:d.ai||'',size:d.size});const im=await dsImg('data:image/jpeg;base64,'+r.image);if(!im)throw new Error('The picture could not be read.');
+  dsBg=im;dsAi.list=[im].concat(dsAi.list||[]).slice(0,8);dsAi.left=r.left;if(d.lay==='classic')d.lay='card';d.deco=0;log('AI picture made for a '+dsF(d.f)[1]+' poster')}catch(e){note(e.message||String(e),'bad')}
+ dsAi.busy=0;render()}
 let dsBg=null;
 function dsSet(k){const f=dsF(k),d=ut().ds;Object.assign(d,{f:k,h:f[2],k:f[3],m:f[4],km:DSKM,e:f[5],c1:f[6][0],c2:f[6][1],ac:f[6][2],ink:f[6][3]});return d}
-const dsSt=()=>{if(!ut().ds){ut().ds={size:'sq',sh:{logo:1,addr:1,ph:1,mail:1,web:1}};dsSet('deepavali')}return ut().ds};
+const dsSt=()=>{if(!ut().ds){ut().ds={size:'sq',lay:'classic',deco:1,ai:'',sh:{logo:1,addr:1,ph:1,mail:1,web:1}};dsSet('deepavali')}return ut().ds};
 function pageDesign(){const d=dsSt(),miss=[['Logo',S.coLogo],['Address',S.coAddr],['Phone or mobile',S.coMobile||S.coPhone],['Email',S.coEmail],['Website',S.coWeb]].filter(x=>!x[1]).map(x=>x[0]);
  const inp=(k,l,ta)=>`<label class="f${ta?' w2':''}">${l}${ta?`<textarea rows="2" oninput="ut().ds.${k}=this.value;dsDraw()">${esc(d[k]||'')}</textarea>`:`<input value="${esc(d[k]||'')}" oninput="ut().ds.${k}=this.value;dsDraw()">`}</label>`;
  const col=(k,l)=>`<label class="f">${l}<input type="color" value="${esc(d[k])}" oninput="ut().ds.${k}=this.value;dsDraw()" style="height:42px;padding:4px"></label>`;
@@ -5710,11 +5715,17 @@ function pageDesign(){const d=dsSt(),miss=[['Logo',S.coLogo],['Address',S.coAddr
  <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
  <div class="card" style="flex:1 1 420px;min-width:300px"><div class="fg">
   <label class="f">Festival<select onchange="dsSet(this.value);render()">${DSF.map(f=>`<option value="${f[0]}" ${d.f===f[0]?'selected':''}>${esc(f[1])}</option>`).join('')}</select></label>
+  <label class="f">Design<select onchange="ut().ds.lay=this.value;dsDraw()">${DSLAY.map(([k,l])=>`<option value="${k}" ${d.lay===k?'selected':''}>${l}</option>`).join('')}</select></label>
   <label class="f">Size<select onchange="ut().ds.size=this.value;dsDraw()">${[['sq','Square, for WhatsApp (1080 × 1080)'],['pt','Portrait (1080 × 1350)'],['st','WhatsApp status (1080 × 1920)']].map(([k,l])=>`<option value="${k}" ${d.size===k?'selected':''}>${l}</option>`).join('')}</select></label>
   ${inp('h','Main greeting')}${inp('k','Second line (Kannada)')}${inp('m','Message',1)}${inp('km','Message in Kannada',1)}${inp('e','Picture (emoji), leave empty for none')}</div>
   <p class="muted" style="margin:0 0 6px">Leave a line empty to leave it off the poster.</p>
   <div class="fg">${col('c1','Background colour 1')}${col('c2','Background colour 2')}${col('ac','Greeting colour')}${col('ink','Text colour')}</div>
-  <div style="display:flex;flex-wrap:wrap;margin:4px 0 8px">${ck('logo','Logo')}${ck('addr','Address')}${ck('ph','Phone')}${ck('mail','Email')}${ck('web','Website')}</div>
+  <div style="display:flex;flex-wrap:wrap;margin:4px 0 8px"><label style="display:flex;gap:6px;align-items:center;margin:0 14px 6px 0"><input type="checkbox" style="width:auto" ${d.deco?'checked':''} onchange="ut().ds.deco=this.checked?1:0;dsDraw()"> Decorations</label>${ck('logo','Logo')}${ck('addr','Address')}${ck('ph','Phone')}${ck('mail','Email')}${ck('web','Website')}</div>
+  <div class="card" style="background:var(--soft,#f6f7f9);margin:6px 0 10px;padding:12px 14px"><h3 style="margin:0 0 6px">Create the picture with AI</h3>
+   <p class="muted" style="margin:0 0 8px">The AI paints a new background for this festival each time. Describe what you want, or leave it empty. The greeting, logo and contacts are written on top by the app, so they are always correct.</p>
+   <label class="f">What should the picture show? (optional)<input value="${esc(d.ai||'')}" placeholder="e.g. rows of glowing diyas, rangoli and marigold flowers" oninput="ut().ds.ai=this.value" onkeydown="if(event.key==='Enter')dsAi()"></label>
+   <div class="row" style="align-items:center"><button class="btn" onclick="dsAi()" ${dsAi.busy?'disabled':''}>${dsAi.busy?'Creating the picture…':'Create picture with AI'}</button>${dsAi.left!=null?`<span class="muted">${dsAi.left} AI pictures left today</span>`:''}</div>
+   ${(dsAi.list||[]).length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${dsAi.list.map((im,i)=>`<img src="${im.src}" alt="AI picture ${i+1}" title="Use this picture" onclick="dsBg=dsAi.list[${i}];render()" style="width:72px;height:72px;object-fit:cover;border-radius:8px;cursor:pointer;outline:${dsBg===im?'3px solid var(--accent,#0f766e)':'1px solid #ccc'}">`).join('')}</div>`:''}</div>
   <div class="row" style="align-items:flex-end"><label class="f" style="flex:1">Background photo (optional)<input type="file" accept="image/*" onchange="dsPhoto(this)"></label>${dsBg?'<button class="btn g sm" onclick="dsBg=null;render()">Remove photo</button>':''}</div>
  </div>
  <div class="card" style="flex:1 1 380px;min-width:280px;text-align:center"><canvas id="ds_cv" style="width:100%;max-width:520px;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.18)"></canvas>
@@ -5727,37 +5738,54 @@ function dsMandala(x,cx,cy,R,c){x.save();x.globalAlpha=.2;x.strokeStyle=c;x.line
  for(let i=0;i<32;i++){x.save();x.translate(cx,cy);x.rotate(i*Math.PI/16);x.beginPath();x.moveTo(R*.5,0);x.quadraticCurveTo(R*.75,R*.1,R,0);x.quadraticCurveTo(R*.75,-R*.1,R*.5,0);x.stroke();x.restore()}x.restore()}
 const DSFONT='"Plus Jakarta Sans","Noto Sans Kannada","Kannada Sangam MN",system-ui,sans-serif',DSHEAD='Georgia,"Noto Serif Kannada","Kannada Sangam MN",serif';
 let dsBusy=0;
+function dsBlocks(x,d,w,k,ch,ci){const L=[];const add=(t,font,sz,col,gap,mx)=>{if(!String(t||'').trim())return;x.font=font.replace('#',Math.round(sz*k)+'px');const ls=dsWrap(x,t,w).slice(0,mx);L.push({ls,font:x.font,lh:Math.round(sz*k*1.22),col,gap:Math.round(gap*k)})};
+ if(d.e)L.push({emoji:d.e,sz:Math.round(150*k),lh:Math.round(175*k),gap:Math.round(18*k)});
+ add(d.h,'italic 700 # '+DSHEAD,96,ch,22,3);add(d.k,'700 # '+DSFONT,52,ci,26,3);add(d.m,'500 # '+DSFONT,36,ci,16,5);add(d.km,'500 # '+DSFONT,34,ci,0,4);
+ return{L,h:L.reduce((s,b)=>s+(b.emoji?b.lh:b.ls.length*b.lh)+b.gap,0)}}
+function dsFitB(x,d,w,room,ch,ci,grow){let k=1,B=dsBlocks(x,d,w,1,ch,ci);while(B.h>room&&k>.45){k-=.05;B=dsBlocks(x,d,w,k,ch,ci)}
+ if(grow&&B.h<room*.55){while(k<1.4&&dsBlocks(x,d,w,k+.05,ch,ci).h<room*.72)k+=.05;B=dsBlocks(x,d,w,k,ch,ci)}return B}
+function dsPaint(x,B,px,y,al,sh){x.textAlign=al;x.textBaseline='top';let cy=y;B.L.forEach(b=>{if(b.emoji){x.font=b.sz+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';x.fillText(b.emoji,px,cy);cy+=b.lh+b.gap;return}
+ x.font=b.font;x.fillStyle=b.col;x.save();if(sh){x.shadowColor='rgba(0,0,0,.4)';x.shadowBlur=10;x.shadowOffsetY=2}b.ls.forEach(t=>{x.fillText(t,px,cy);cy+=b.lh});x.restore();cy+=b.gap})}
+function dsFootLines(x,d,w){const ph=[S.coMobile,S.coPhone].filter(Boolean).join(' / '),fl=[];x.font='600 29px '+DSFONT;
+ if(d.sh.addr&&S.coAddr)dsWrap(x,S.coAddr,w).slice(0,3).forEach(t=>fl.push(t));
+ const c1=[d.sh.ph&&ph?'📞 '+ph:'',d.sh.mail&&S.coEmail?'✉️ '+S.coEmail:''].filter(Boolean),c2=d.sh.web&&S.coWeb?'🌐 '+S.coWeb:'';
+ if(c1.length&&x.measureText(c1.join('     ')).width<w)fl.push(c1.join('     '));else c1.forEach(t=>fl.push(t));if(c2)fl.push(c2);return fl}
+function dsLogo(x,logo,cx,y,lh,al){const lw=Math.min(540,logo.width*lh/logo.height),bw=lw+44,bh=lh+26,bx=al==='left'?cx:cx-bw/2;x.save();x.fillStyle='rgba(255,255,255,.94)';x.beginPath();x.roundRect?x.roundRect(bx,y,bw,bh,20):x.rect(bx,y,bw,bh);x.fill();x.restore();x.drawImage(logo,bx+22,y+13,lw,lh);return{w:bw,h:bh}}
 async function dsDraw(){const cv=$('ds_cv');if(!cv)return;const my=++dsBusy,d=dsSt(),W=1080,H={sq:1080,pt:1350,st:1920}[d.size]||1080,logo=d.sh.logo?await dsImg(S.coLogo):null;
  try{await document.fonts.ready}catch(e){}if(my!==dsBusy)return;
- cv.width=W;cv.height=H;const x=cv.getContext('2d'),pad=70;
- if(dsBg){const k=Math.max(W/dsBg.width,H/dsBg.height);x.drawImage(dsBg,(W-dsBg.width*k)/2,(H-dsBg.height*k)/2,dsBg.width*k,dsBg.height*k);x.fillStyle='rgba(0,0,0,.45)';x.fillRect(0,0,W,H)}
+ cv.width=W;cv.height=H;const x=cv.getContext('2d'),pad=70,lay=d.lay||'classic';
+ if(dsBg){const k=Math.max(W/dsBg.width,H/dsBg.height);x.drawImage(dsBg,(W-dsBg.width*k)/2,(H-dsBg.height*k)/2,dsBg.width*k,dsBg.height*k);if(lay==='classic'){x.fillStyle='rgba(0,0,0,.45)';x.fillRect(0,0,W,H)}}
  else{const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,d.c1);g.addColorStop(1,d.c2);x.fillStyle=g;x.fillRect(0,0,W,H);
   const rg=x.createRadialGradient(W/2,H*.42,10,W/2,H*.42,W*.75);rg.addColorStop(0,'rgba(255,255,255,.2)');rg.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=rg;x.fillRect(0,0,W,H)}
- dsMandala(x,0,0,W*.4,d.ac);dsMandala(x,W,H,W*.4,d.ac);
- x.save();x.fillStyle=d.ac;for(let i=0;i<60;i++){const sx=(i*397)%W,sy=(i*653+i*i*31)%H,r=1.5+(i%4);x.globalAlpha=.25+(i%5)*.08;x.beginPath();x.arc(sx,sy,r,0,Math.PI*2);x.fill()}x.restore();
- x.save();x.strokeStyle=d.ac;x.globalAlpha=.75;x.lineWidth=4;x.strokeRect(26,26,W-52,H-52);x.lineWidth=1.5;x.strokeRect(38,38,W-76,H-76);x.restore();
- x.textAlign='center';x.textBaseline='top';
- let y=72;
- if(logo){const lh=Math.min(150,H*.12),lw=Math.min(W*.55,logo.width*lh/logo.height),bw=lw+48,bh=lh+28;x.save();x.fillStyle='rgba(255,255,255,.94)';x.beginPath();x.roundRect?x.roundRect((W-bw)/2,y,bw,bh,22):x.rect((W-bw)/2,y,bw,bh);x.fill();x.restore();x.drawImage(logo,(W-lw)/2,y+14,lw,lh);y+=bh+36}
- /* footer: company name, address, contacts */
- const ph=[S.coMobile,S.coPhone].filter(Boolean).join(' / '),fl=[];x.font='600 29px '+DSFONT;
- if(d.sh.addr&&S.coAddr)dsWrap(x,S.coAddr,W-2*pad-40).slice(0,3).forEach(t=>fl.push(t));
- const c1=[d.sh.ph&&ph?'📞 '+ph:'',d.sh.mail&&S.coEmail?'✉️ '+S.coEmail:''].filter(Boolean),c2=d.sh.web&&S.coWeb?'🌐 '+S.coWeb:'';
- if(c1.length&&x.measureText(c1.join('     ')).width<W-2*pad-40)fl.push(c1.join('     '));else c1.forEach(t=>fl.push(t));if(c2)fl.push(c2);
- const fh=40+58+fl.length*42+34,fy=H-fh-40;
- x.save();x.fillStyle='rgba(0,0,0,.32)';x.fillRect(40,fy,W-80,fh);x.fillStyle=d.ac;x.fillRect(40,fy,W-80,4);x.restore();
- x.fillStyle=d.ac;x.font='800 44px '+DSFONT;x.fillText(dsFit(x,S.company||'',W-2*pad,'800',44,DSFONT),W/2,fy+30);
- x.fillStyle=d.ink;x.font='600 29px '+DSFONT;fl.forEach((t,i)=>x.fillText(t,W/2,fy+30+58+i*42));
- /* the greeting, centred in the space between the logo and the footer */
- const top=y,bot=fy-30,room=bot-top;let k=1,B;
- const build=k=>{const L=[];const add=(t,font,sz,col,gap,mx)=>{if(!String(t||'').trim())return;x.font=font.replace('#',Math.round(sz*k)+'px');const ls=dsWrap(x,t,W-2*pad-40).slice(0,mx);L.push({ls,font:x.font,lh:Math.round(sz*k*1.22),col,gap:Math.round(gap*k)})};
-  if(d.e)L.push({emoji:d.e,sz:Math.round(150*k),lh:Math.round(175*k),gap:Math.round(18*k)});
-  add(d.h,'italic 700 # '+DSHEAD,96,d.ac,22,3);add(d.k,'700 # '+DSFONT,52,d.ink,26,3);add(d.m,'500 # '+DSFONT,36,d.ink,16,5);add(d.km,'500 # '+DSFONT,34,d.ink,0,4);
-  const h=L.reduce((s,b)=>s+(b.emoji?b.lh:b.ls.length*b.lh)+b.gap,0);return{L,h}};
- B=build(1);while(B.h>room&&k>.5){k-=.05;B=build(k)}if(B.h<room*.55){while(k<1.4&&build(k+.05).h<room*.72)k+=.05;B=build(k)}
- let cy=top+Math.max(0,(room-B.h)/2);
- B.L.forEach(b=>{if(b.emoji){x.font=b.sz+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';x.fillText(b.emoji,W/2,cy);cy+=b.lh+b.gap;return}
-  x.font=b.font;x.fillStyle=b.col;x.save();x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=10;x.shadowOffsetY=2;b.ls.forEach(t=>{x.fillText(t,W/2,cy);cy+=b.lh});x.restore();cy+=b.gap})}
+ if(d.deco){dsMandala(x,0,0,W*.4,d.ac);dsMandala(x,W,H,W*.4,d.ac);x.save();x.fillStyle=d.ac;for(let i=0;i<60;i++){const sx=(i*397)%W,sy=(i*653+i*i*31)%H,r=1.5+(i%4);x.globalAlpha=.25+(i%5)*.08;x.beginPath();x.arc(sx,sy,r,0,Math.PI*2);x.fill()}x.restore()}
+ if(d.deco&&(lay==='classic'||lay==='card')){x.save();x.strokeStyle=d.ac;x.globalAlpha=.75;x.lineWidth=4;x.strokeRect(26,26,W-52,H-52);x.lineWidth=1.5;x.strokeRect(38,38,W-76,H-76);x.restore()}
+ const co=S.company||'';
+ if(lay==='modern'){/* dark shade rising from the bottom, logo top left, text left-aligned near the bottom, contacts in one strip */
+  const sg=x.createLinearGradient(0,H*.3,0,H);sg.addColorStop(0,'rgba(0,0,0,0)');sg.addColorStop(1,'rgba(0,0,0,.82)');x.fillStyle=sg;x.fillRect(0,0,W,H);
+  let top=60;if(logo)top+=dsLogo(x,logo,60,60,Math.min(120,H*.1),'left').h+30;
+  const fl=dsFootLines(x,d,W-2*pad),fh=fl.length*40+30,fy=H-fh-30;x.save();x.fillStyle=d.ac;x.fillRect(pad,fy-14,120,5);x.restore();
+  x.fillStyle=d.ink;x.font='600 28px '+DSFONT;x.textAlign='left';x.textBaseline='top';fl.forEach((t,i)=>x.fillText(t,pad,fy+i*40));
+  x.fillStyle=d.ac;x.font='800 46px '+DSFONT;dsFit(x,co,W-2*pad,'800',46,DSFONT);const ny=fy-14-30-50;x.fillText(co,pad,ny);
+  const bot=ny-30,room=bot-Math.max(top,H*.3),B=dsFitB(x,d,W-2*pad,room,d.ac,'#ffffff',false);dsPaint(x,B,pad,bot-B.h,'left',true);return}
+ if(lay==='band'){/* coloured band with logo and company name across the top */
+  const bh=Math.round(H*.2);x.save();const bg=x.createLinearGradient(0,0,W,0);bg.addColorStop(0,d.c1);bg.addColorStop(1,d.c2);x.fillStyle=bg;x.fillRect(0,0,W,bh);x.fillStyle=d.ac;x.fillRect(0,bh,W,8);x.restore();
+  let lx=pad;if(logo){const r=dsLogo(x,logo,pad,(bh-Math.min(120,bh*.62)-26)/2,Math.min(120,bh*.62),'left');lx+=r.w+30}
+  x.fillStyle='#ffffff';x.textAlign='left';x.textBaseline='middle';dsFit(x,co,W-lx-pad,'800',50,DSFONT);x.fillText(co,lx,bh/2);
+  const fl=dsFootLines(x,d,W-2*pad-40),fh=fl.length*42+40,fy=H-fh-30;x.save();x.fillStyle='rgba(0,0,0,.45)';x.fillRect(0,fy,W,fh+30);x.restore();
+  x.fillStyle='#ffffff';x.font='600 29px '+DSFONT;x.textAlign='center';x.textBaseline='top';fl.forEach((t,i)=>x.fillText(t,W/2,fy+22+i*42));
+  const top=bh+40,room=fy-30-top;if(dsBg){x.save();x.fillStyle='rgba(0,0,0,.35)';x.fillRect(0,bh+8,W,fy-bh-8);x.restore()}
+  const B=dsFitB(x,d,W-2*pad-40,room,d.ac,d.ink,true);dsPaint(x,B,W/2,top+Math.max(0,(room-B.h)/2),'center',true);return}
+ /* classic and card: logo at the top, footer band at the bottom */
+ let y=72;if(logo)y+=dsLogo(x,logo,W/2,y,Math.min(150,H*.12),'center').h+36;
+ const fl=dsFootLines(x,d,W-2*pad-40),fh=40+58+fl.length*42+34,fy=H-fh-40;
+ x.save();x.fillStyle=lay==='card'?'rgba(0,0,0,.5)':'rgba(0,0,0,.32)';x.fillRect(40,fy,W-80,fh);x.fillStyle=d.ac;x.fillRect(40,fy,W-80,4);x.restore();
+ x.textAlign='center';x.textBaseline='top';x.fillStyle=d.ac;dsFit(x,co,W-2*pad,'800',44,DSFONT);x.fillText(co,W/2,fy+30);
+ x.fillStyle=lay==='card'?'#ffffff':d.ink;x.font='600 29px '+DSFONT;fl.forEach((t,i)=>x.fillText(t,W/2,fy+30+58+i*42));
+ const top=y,bot=fy-30,room=bot-top;
+ if(lay==='card'){const cw=W-2*pad-20,B=dsFitB(x,d,cw-90,room-90,d.c1,'#1f2937',true),chh=B.h+80,cy0=top+Math.max(0,(room-chh)/2);
+  x.save();x.shadowColor='rgba(0,0,0,.3)';x.shadowBlur=30;x.fillStyle='rgba(255,255,255,.93)';x.beginPath();x.roundRect?x.roundRect((W-cw)/2,cy0,cw,chh,36):x.rect((W-cw)/2,cy0,cw,chh);x.fill();x.restore();
+  x.save();x.fillStyle=d.ac;x.fillRect(W/2-60,cy0+18,120,5);x.restore();dsPaint(x,B,W/2,cy0+44,'center',false);return}
+ const B=dsFitB(x,d,W-2*pad-40,room,d.ac,d.ink,true);dsPaint(x,B,W/2,top+Math.max(0,(room-B.h)/2),'center',true)}
 function dsFit(x,t,w,wt,sz,fam){let s=sz;x.font=wt+' '+s+'px '+fam;while(x.measureText(t).width>w&&s>22){s-=2;x.font=wt+' '+s+'px '+fam}return t}
 const dsName=()=>(dsF(dsSt().f)[1]+' wishes').replace(/[^\w]+/g,'-').toLowerCase()+'.png';
 const dsBlob=async()=>{await dsDraw();const cv=$('ds_cv');return cv?new Promise(ok=>cv.toBlob(ok,'image/png')):null};
