@@ -8,6 +8,7 @@ import { monthsLate } from '../lib/calc.js';
 import { ledgerFor, loadGroupState, memberCode } from '../lib/state.js';
 import { companyIdFrom } from './auth.js';
 import { payInfo } from './pay.js';
+import { noticesFor } from './push.js';
 
 const parse = (s) => {
   try { return JSON.parse(s || '{}'); } catch { return {}; }
@@ -235,6 +236,7 @@ async function home({ env, ctx }) {
       })) : null;
     }
     Object.assign(d, await payInfo(env, db, ctx.companyId, pid));
+    d.notices = await noticesFor(db, ctx.companyId, pid).catch(() => []);
     return json(d);
   }
   const [company, person, addresses, enrolls, branches, photo, docRows] = await db.batch([

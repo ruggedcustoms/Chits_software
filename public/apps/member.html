@@ -173,14 +173,14 @@ async function mApi(method,path,body){const r=await fetch('/api'+path,{method,he
  let d={};try{d=await r.json()}catch(e){}
  if(!r.ok){const e=new Error(d.error||('The server could not do this ('+r.status+').'));e.status=r.status;throw e}return d}
 async function liveLoad(){const d=await mApi('GET','/member/home');
- DATA={company:d.company.name,phone:d.company.phone,upi:d.company.upi,brand:d.company.brand||null,member:d.member,chits:d.chits,receipts:d.receipts,notices:[],asOf:d.as_of,pay:d.pay||{on:false},online:d.online||[]};LV.on=true;st.user=true;st.demo=false}
-function liveStart(){LV.loading=true;LV.err='';draw();liveLoad().then(()=>{LV.loading=false;st.tab='home';gwBack();draw();bioCheck()},e=>{LV.loading=false;if(e.status===401||e.status===403){LV.token='';tset('')}LV.err=e.message;draw()})}
+ DATA={company:d.company.name,phone:d.company.phone,upi:d.company.upi,brand:d.company.brand||null,member:d.member,chits:d.chits,receipts:d.receipts,notices:d.notices||[],asOf:d.as_of,pay:d.pay||{on:false},online:d.online||[]};LV.on=true;st.user=true;st.demo=false}
+function liveStart(){LV.loading=true;LV.err='';draw();liveLoad().then(()=>{LV.loading=false;st.tab='home';gwBack();draw();bioCheck();pushSetup()},e=>{LV.loading=false;if(e.status===401||e.status===403){LV.token='';tset('')}LV.err=e.message;draw()})}
 async function signIn(){const u=((document.getElementById('lg_u')||{}).value||'').trim(),p=(document.getElementById('lg_p')||{}).value||'',ce=document.getElementById('lg_c');if(ce)coSet(ce.value.trim());LV.u=u;
  if(!u||!p){LV.err=t('needUP');return draw()}
  LV.busy=true;LV.err='';draw();
- try{const co=coGet(),r=await mApi('POST','/member/login',Object.assign({username:u,password:p},co?{company_id:co}:{}));LV.token=r.token;tset(r.token);try{localStorage.setItem(TCK,co||'')}catch(e){}LV.needCo=false;if(r.must_change){LV.must=true;LV.cur=p}else{await liveLoad();st.tab='home'}}catch(e){LV.err=e.message;if(/company code/i.test(e.message))LV.needCo=true}
+ try{const co=coGet(),r=await mApi('POST','/member/login',Object.assign({username:u,password:p},co?{company_id:co}:{}));LV.token=r.token;tset(r.token);try{localStorage.setItem(TCK,co||'')}catch(e){}LV.needCo=false;if(r.must_change){LV.must=true;LV.cur=p}else{await liveLoad();st.tab='home';pushSetup()}}catch(e){LV.err=e.message;if(/company code/i.test(e.message))LV.needCo=true}
  LV.busy=false;draw()}
-async function signOut(){if(LV.token){try{await mApi('POST','/member/logout')}catch(e){}}
+async function signOut(){if(LV.token){const pt=lsg('cm-push');if(pt){try{await mApi('POST','/member/push/off',{token:pt})}catch(e){}lss('cm-push','')}try{await mApi('POST','/member/logout')}catch(e){}}
  LV.token='';tset('');LV.on=false;LV.must=false;LV.cur='';LV.err='';DATA=DEMO;st.user=false;st.demo=false;st.tab='home';draw()}
 function pwForm(withCur){return`${LV.err?`<div class="err">${esc(LV.err)}</div>`:''}${withCur?`<label for="pw0">${t('curPw')}</label><input id="pw0" type="password" autocomplete="current-password">`:''}<label for="pw1">${t('newPw')}</label><input id="pw1" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"><label for="pw2">${t('newPw2')}</label><input id="pw2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"><div class="muted" style="font-size:.82rem;margin-top:6px">${t('pwRule')}</div><button class="btn block" style="margin-top:16px" ${LV.busy?'disabled':''} onclick="setPw(${withCur?1:0})">${t('savePw')}</button>`}
 function pwView(){return`${lband()}<div class="login"><div class="lcard">${BR&&BR.logo?`<div style="text-align:center;margin-bottom:6px"><img src="${esc(BR.logo)}" alt="" style="max-width:100%;max-height:80px"></div>`:'<div class="logo">C</div>'}<h1>${t('setPw')}</h1><p class="muted" style="margin:0 0 6px">${t('setPwSub')}</p>${pwForm(false)}<button class="btn ghost block" style="margin-top:8px" onclick="signOut()">${t('logout')}</button></div></div>`}
@@ -226,6 +226,8 @@ function applyCoTheme(){const b=coBrand(),css=b?coThemeCss(b.color,b.accent):'';
  if(!el){el=document.createElement('style');el.id='co-theme';document.body.appendChild(el)}if(el.textContent!==css)el.textContent=css;document.documentElement.classList.toggle('co-themed',!!css)}
 const nextRows=c=>(c.next?`<div class="kv"><span>${t('next')}</span><span>${dmy(c.next)}${c.time?', '+esc(c.time):''}</span></div>`:`<div class="kv"><span>${t('next')}</span><span>${t('noNext')}</span></div>`)+(c.venue?`<div class="kv"><span>${t('venue')}</span><span>${esc(c.venue)}</span></div>`:'');
 Object.assign(L.kn,{dlRc:'ರಸೀದಿ ಡೌನ್‌ಲೋಡ್ (PDF)'});
+Object.assign(L.en,{ntcT:'From the office',ntcShare:'Share / save picture'});
+Object.assign(L.kn,{ntcT:'ಕಚೇರಿಯಿಂದ',ntcShare:'ಚಿತ್ರ ಹಂಚಿ / ಉಳಿಸಿ'});
 function instView(c){const f=st.ifl||'all',rows=c.rows.filter(r=>f==='all'||(f==='paid')===r.paid);
  const paid=c.rows.filter(r=>r.paid),pend=c.rows.filter(r=>!r.paid);
  const sum=`<div class="card"><div class="kv"><span>${t('iPaidN')}</span><span>${paid.length} · ${inr(paid.reduce((a,r)=>a+r.payable,0))}</span></div><div class="kv"><span>${t('iPendN')}</span><span style="color:var(--bad)">${pend.length} · ${inr(pend.reduce((a,r)=>a+owe(r)+r.pen,0))}</span></div><div class="kv"><span>${t('iDivT')}</span><span>${inr(c.rows.reduce((a,r)=>a+r.div,0))}</span></div></div>`;
@@ -261,6 +263,7 @@ function homeView(){const d=allDue(),na=nextAuction(),tot=d.amt+d.pen;
  return`<div class="hero"><small>${t('hi')}, ${esc(DATA.member.name)}</small>${tot>0?`<div><small>${t('due')}</small><div class="big">${inr(tot)}</div><small>${inr(d.amt)} ${t('amount').toLowerCase()} + ${inr(d.pen)} ${t('penalty').toLowerCase()}</small></div><div class="row"><span style="font-size:.85rem">${d.n} ${t('inst').toLowerCase()} ${t('pend')}</span>${canPay()?`<button class="btn light" onclick="openPay()">${t('pay')}</button>`:''}</div>`:`<div class="big" style="font-size:1.2rem">${t('nodue')}</div>`}</div>
  ${gwPending().map(o=>`<div class="note" style="margin-top:10px"><b>${t('gwPend')}</b><br>${inr(o.total)} · ${dmy(String(o.at).slice(0,10))}${o.items.length?' · '+o.items.map(i=>esc(i.group)+' / '+i.ticket).join(', '):''}</div>`).join('')}
  ${LV.on&&LV.bioOk&&!bioOn()&&!bioAsked()?`<div class="card" style="margin-top:10px"><b>${t('bioT')}</b><div style="margin:6px 0 10px">${t('bioOffer')}</div><div class="row" style="gap:8px"><button class="btn" onclick="bioSet(true)">${t('bioYes')}</button><button class="btn ghost" onclick="bioSkip()">${t('bioNo')}</button></div></div>`:''}
+ ${LV.on?ntcCards():''}
  ${LV.on?scoreCard():''}
  ${LV.on?(DATA.chits||[]).filter(c=>c.docs&&(!c.docs.length||c.docs.some(d=>d.status==='Rejected'))&&docsWanted(c)).map(c=>`<button class="btn block" style="margin-top:10px" onclick="openChit('${c.id}','docs')">${t('docHome')} · ${esc(c.group)} / ${c.ticket}${c.docs.some(d=>d.status==='Rejected')?' ('+t('docRejN')+')':''}</button>`).join(''):''}
  ${na?`<h2>${t('next')}</h2><div class="card"><div class="kv"><span>${esc(na.c.group)}</span><span>${dmy(na.d)}</span></div>${na.c.time?`<div class="kv"><span>${t('time')}</span><span>${esc(na.c.time)}</span></div>`:''}${na.c.venue?`<div class="kv"><span>${t('venue')}</span><span>${esc(na.c.venue)}</span></div>`:''}</div>`:''}
@@ -274,6 +277,15 @@ function scoreCard(){const s=DATA.member&&DATA.member.score;if(!s)return'';const
  ${has?`<div class="kv" style="margin-top:8px"><span>${t('psEarly')}</span><span>${s.early||0}</span></div><div class="kv"><span>${t('onTime')}</span><span style="color:var(--good)">${s.ontime||0}</span></div><div class="kv"><span>${t('lateN')}</span><span>${s.late||0}</span></div><div class="kv"><span>${t('psOver')}</span><span style="color:var(--bad)">${s.over||0}</span></div>`:`<div class="muted" style="margin-top:8px">${t('pscNone')}</div>`}
  <div class="muted" style="font-size:.78rem;margin-top:6px">${t('pscNote')}</div></div>`}
 /* a receipt in a pop-up, with its download */
+/* notices from the office (sent as push notifications; shown here for 15 days) */
+function ntcCards(){const l=(DATA.notices||[]).filter(n=>n.d>=iso(new Date(Date.now()-15*864e5))).slice(0,3);if(!l.length)return'';
+ return`<h2>${t('ntcT')}</h2>`+l.map(n=>`<div class="card" role="button" tabindex="0" style="cursor:pointer;padding:0;overflow:hidden" onclick="st.ntc='${n.id}';draw()">${n.img?`<img src="${esc(n.img)}" alt="" loading="lazy" style="display:block;width:100%;max-height:480px;object-fit:contain;background:rgba(127,127,127,.12)">`:''}<div style="padding:10px 14px"><b>${esc(n.t)}</b> <span class="muted" style="font-size:.8rem">${dmy(n.d)}</span>${n.x?`<div style="margin-top:4px">${esc(n.x)}</div>`:''}</div></div>`).join('')}
+function ntcPopHtml(){if(!st.ntc)return'';const n=(DATA.notices||[]).find(x=>x.id===st.ntc);if(!n){st.ntc=null;return''}
+ return`<div onclick="if(event.target===this){st.ntc=null;draw()}" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:60;padding:12px"><div class="card" role="dialog" aria-label="${esc(n.t)}" style="width:100%;max-width:520px;margin:0;max-height:94vh;overflow:auto">${n.img?`<img src="${esc(n.img)}" alt="" style="display:block;width:100%;border-radius:10px">`:''}
+ <div style="margin-top:10px"><b>${esc(n.t)}</b>${n.x?`<div style="margin-top:4px">${esc(n.x)}</div>`:''}</div>
+ ${n.img?`<button class="btn block" style="margin-top:12px" onclick="ntcShare('${n.id}')">${t('ntcShare')}</button>`:''}<button class="btn ghost block" style="margin-top:8px" onclick="st.ntc=null;draw()">${t('close')}</button></div></div>`}
+async function ntcShare(id){const n=(DATA.notices||[]).find(x=>x.id===id);if(!n||!n.img)return;
+ try{const r=await fetch(n.img);const b=await r.blob();const dl=await window.claude.use('downloads');await dl.save({data:b,filename:(n.t.replace(/[^\w ]+/g,'').trim().replace(/\s+/g,'-')||'wishes')+'.jpg'})}catch(e){toast(e.message||String(e))}}
 function rcPopHtml(){if(!st.rcp)return'';const o=(DATA.receipts||[]).find(x=>x.id===st.rcp);if(!o)return'';
  return`<div onclick="if(event.target===this){st.rcp=null;draw()}" style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:60"><div class="card" role="dialog" aria-label="${t('rcT')}" style="width:100%;max-width:480px;margin:0;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))">
  <div class="t" style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:1.1rem">${t('rcT')} #${esc(o.no)}</b><span class="muted">${dmy(o.date)}</span></div>
@@ -537,7 +549,7 @@ function draw(){applyCoTheme();const a=document.getElementById('app'),keepScroll
  const sub=['chit','pay','paid','live','prize','stmt','score','chpw'].includes(st.tab),title=st.tab==='paid'?t('gwTitle'):st.tab==='chpw'?t('chPw'):st.tab==='chit'?((DATA.chits.find(x=>x.id===st.chit)||{}).group||''):st.tab==='pay'?(gwOn()?t('gwTitle'):t('pay')):st.tab==='live'?t('liveT'):st.tab==='prize'?t('prizeT'):st.tab==='stmt'?t('stmt'):st.tab==='score'?t('score'):TITLES[st.tab]();
  const view={chpw:chpwView,home:homeView,chits:chitsView,chit:chitView,receipts:receiptsView,auctions:auctionsView,more:moreView,pay:payView,paid:paidView,live:liveView,prize:prizeView,stmt:stmtView,score:scoreView}[st.tab]();
  const cur=sub?(st.tab==='stmt'||st.tab==='score'||st.tab==='chpw'?'more':st.tab==='live'||st.tab==='prize'?'auctions':st.chit&&st.tab==='chit'?'chits':'home'):st.tab;
- a.innerHTML=`${st.demo?`<div class="demo">${t('demoBar')}</div>`:''}<header class="top">${sub?`<button class="back" aria-label="${t('back')}" onclick="goBack()">&#8592;</button>`:LV.on&&DATA.brand&&DATA.brand.logo?`<img class="clogo" src="${esc(DATA.brand.logo)}" alt="">`:'<span class="ctile">C</span>'}<h1>${esc(title)}</h1></header><main id="mn">${view}</main><nav aria-label="Main">${['home','chits','receipts','auctions','more'].map(k=>`<button onclick="goTab('${k}')" ${cur===k?'aria-current="page"':''}>${svg(k)}${t(k)}</button>`).join('')}</nav>${rcPopHtml()}`;
+ a.innerHTML=`${st.demo?`<div class="demo">${t('demoBar')}</div>`:''}<header class="top">${sub?`<button class="back" aria-label="${t('back')}" onclick="goBack()">&#8592;</button>`:LV.on&&DATA.brand&&DATA.brand.logo?`<img class="clogo" src="${esc(DATA.brand.logo)}" alt="">`:'<span class="ctile">C</span>'}<h1>${esc(title)}</h1></header><main id="mn">${view}</main><nav aria-label="Main">${['home','chits','receipts','auctions','more'].map(k=>`<button onclick="goTab('${k}')" ${cur===k?'aria-current="page"':''}>${svg(k)}${t(k)}</button>`).join('')}</nav>${rcPopHtml()}${ntcPopHtml()}`;
  const m=document.getElementById('mn');if(m&&keepScroll&&!sub)m.scrollTop=keepScroll}
 function goTab(k){stopLive();st.tab=k;st.rc=null;st.rcp=null;draw();const m=document.getElementById('mn');if(m)m.scrollTop=0}
 function openChit(id,tab){if(st.tab!=='chit'&&st.tab!=='pay')st.from=st.tab;st.chit=id;st.ctab=tab||'inst';st.tab='chit';draw()}
@@ -545,7 +557,7 @@ function openPay(id){st.chit=id||'all';st.pay={sel:[],utr:'',sent:false,man:{},b
 function goBack(){stopLive();if(st.tab==='live'||st.tab==='prize'){st.tab='auctions';draw();return}if(st.tab==='stmt'||st.tab==='score'||st.tab==='chpw'){st.tab='more';draw();return}if(st.tab==='pay'&&st.chit!=='all'){st.tab='chit'}else st.tab=st.tab==='chit'&&['chits','receipts','auctions'].includes(st.from)?st.from:'home';draw()}
 /* the phone's back button (Android app): close the pop-up, else the top back arrow, else the Home tab, else leave the app */
 (function(){const C=window.Capacitor,A=C&&C.Plugins&&C.Plugins.App;if(!A||!C.isNativePlatform||!C.isNativePlatform())return;
- A.addListener('backButton',()=>{if(st.user&&st.rcp){st.rcp=null;draw();return}const b=document.querySelector('header .back');if(st.user&&b){b.click();return}if(st.user&&st.tab!=='home'){goTab('home');return}
+ A.addListener('backButton',()=>{if(st.user&&st.ntc){st.ntc=null;draw();return}if(st.user&&st.rcp){st.rcp=null;draw();return}const b=document.querySelector('header .back');if(st.user&&b){b.click();return}if(st.user&&st.tab!=='home'){goTab('home');return}
   if(Date.now()-(backAt||0)<2000){A.exitApp();return}backAt=Date.now();toast(t('backExit'))})})();
 var backAt=0;
 /* ---------- fingerprint / face lock (Android app 1.5 and later; the phone's own biometric prompt) ----------
@@ -575,6 +587,20 @@ function setLang(l){st.lang=l;document.documentElement.lang=l;draw()}
 function setTheme(k){st.theme=k;const r=document.documentElement;if(k==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',k);draw()}
 function upPay(){const p=st.pay,amt=payAmt();const e=document.getElementById('payamt'),b=document.getElementById('paysend');if(e)e.textContent=inr(amt);if(b)b.disabled=!(amt>0&&p.utr.trim().length>=6)}
 function copyUpi(){const done=()=>{st.copied=true;draw();setTimeout(()=>{st.copied=false;draw()},1500)};try{navigator.clipboard.writeText(DATA.upi).then(done,done)}catch(e){done()}}
+/* ---------- push notifications (Android app 1.6 and later; Firebase) ----------
+   After the member's data loads, the app asks once for permission and sends this phone's token to the server.
+   A tapped notification opens its notice (the poster) on the Home screen. */
+const PN=()=>{const C=window.Capacitor;return C&&C.isNativePlatform&&C.isNativePlatform()&&C.isPluginAvailable&&C.isPluginAvailable('PushNotifications')&&C.Plugins.PushNotifications||null};
+async function pushSetup(){const P=PN();if(!P||!LV.token||pushSetup.busy)return;pushSetup.busy=true;
+ try{if(!pushSetup.on){pushSetup.on=true;
+   P.addListener('registration',async r=>{const tk=r&&r.value;if(!tk||!LV.token)return;try{await mApi('POST','/member/push',{token:tk,app:'member'});lss('cm-push',tk)}catch(e){}});
+   P.addListener('pushNotificationReceived',async n=>{toast((n&&n.title)||t('ntcT'));try{await liveLoad();draw()}catch(e){}});
+   P.addListener('pushNotificationActionPerformed',async a=>{const id=a&&a.notification&&a.notification.data&&a.notification.data.id;if(!id)return;
+    const show=async()=>{if(!LV.on)return setTimeout(show,800);if(!(DATA.notices||[]).some(x=>x.id===id)){try{await liveLoad()}catch(e){}}st.tab='home';st.ntc=id;draw()};show()});
+   try{await P.createChannel({id:'news',name:'Wishes and news from the office',importance:4,visibility:1})}catch(e){}}
+  let s=await P.checkPermissions();if(s.receive==='prompt'||s.receive==='prompt-with-rationale')s=await P.requestPermissions();
+  if(s.receive==='granted')await P.register()}catch(e){}
+ pushSetup.busy=false}
 if(LV.token)bioGate(liveStart);else draw();
 </script>
 
