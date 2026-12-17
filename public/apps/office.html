@@ -505,7 +505,7 @@ const MENU={masters:{t:'Masters',cats:[
  {n:'Management',it:[['loans','Loan on chits','Loans to subscribers against their chits'],['fdreg','FD register','Fixed deposits, interest earned and maturity'],['advsub','Future subscription collection','Installments paid ahead and held'],['cgbal','Closed group balances','Dues and refunds of closed groups, with follow-up'],['audit','Audit trail','Who added, changed or deleted what'],['dupm','Merge duplicate members','Join a member registered twice into one'],['targets','Collection targets','Branch and agent targets against collection'],['approvals','Approval rules','Owner approval for large entries'],['agpay','Agent commission payment','Pay commission and deduct TDS'],['bstmt','Bank reconciliation (BRS)','Upload the bank statement; it is matched with the bank book'],['enq','New group enquiries','People who want to join a chit'],['promo','Sign-in page cards','"Chits opening shortly" cards shown on the sign-in page'],['gclose','Group closing and settlement','Close a finished group'],['bulkrc','Bulk receipt entry','Many receipts in one table'],['kyc','Member documents (KYC)','ID proof, photo, agreement and guarantor papers'],['phist','Past chit history','Earlier and closed groups, counted in the payment score'],['osum','Owner\'s daily summary','Collection, cash, alerts and defaulters of the day'],['diary','Collection follow-up diary','Call remarks and payment promises'],['daysheet','Collection agent day sheet','Who each agent should visit today']]},
  {n:'SMS',it:[['sms:bday','Birthday wishes','Shows who has a birthday today'],['sms:auc','Auction intimation','Tell members the auction date'],['sms:bal','Balance intimation','Remind members of their balance']]},
  {n:'Bulk tools',it:[['bulkmsg','Bulk messages','WhatsApp and email to many members'],['bulkmem','Bulk member update','Change or tidy many member records at once']]},
- {n:'Notifications',it:[['notify','Send notification','A picture and message to members’ phones through the Members app']]},
+ {n:'Notifications',it:[['notify','Send notification','Pictures, balance payable reminders and auction notices to members’ phones (Members app)']]},
  {n:'Security',it:[['security','Security and activity log','Passwords, sign-in rules and who did what']]}]},
  reports:{t:'Reports',cats:[
  {n:'Members',it:[['reports:register','Members register','All tickets and who holds them'],['reports:account','Member account copy','Statement for one ticket'],['reports:score','Payment score','Score of each subscriber']]},
@@ -5674,37 +5674,66 @@ function pageBulkMsg(){const b=(bmRecips(),ut().bm),l=bmRecips(),wm=l.filter(r=>
  ${l.length?tbl(['Member','Group / ticket','Mobile','Email','Due (₹)','Message',''],l.slice(0,200).map(r=>{const t=bmText(r,b.txt);return`<tr>${td(esc(pnn(r.p.id)))}${td(esc(r.gr.join(', ')))}${td(esc(pmob(r.p)))}${td(esc(pmail(r.p)))}${td(r.due>0.5?Math.round(r.due):'',1)}${td('<span class="muted">'+esc(t.slice(0,60))+'...</span>')}<td style="white-space:nowrap">${waNum(pmob(r.p)).length>=12?`<a class="btn sm" target="_blank" rel="noopener" style="text-decoration:none" href="https://wa.me/${waNum(pmob(r.p))}?text=${encodeURIComponent(t)}">WhatsApp</a> `:''}${pmail(r.p)?`<a class="btn g sm" style="text-decoration:none" href="mailto:${encodeURIComponent(pmail(r.p))}?subject=${encodeURIComponent(b.sub||BMT[b.tpl][0])}&body=${encodeURIComponent(t)}">Email</a>`:''}</td></tr>`}),[4])+(l.length>200?'<p class="muted">Showing the first 200. Download the list for all.</p>':''):'<div class="empty">No members match.</div>'}</div>`}
 function bmCsv(){const b=ut().bm,q=s=>'"'+String(s).replace(/"/g,'""')+'"';imSave('bulk-messages-'+today()+'.csv','﻿'+['Member no,Name,Group / ticket,Mobile,Email,Due,Message',...bmRecips().map(r=>[mno(r.p),r.p.name,r.gr.join(', '),pmob(r.p),pmail(r.p),Math.round(r.due),bmText(r,b.txt)].map(q).join(','))].join('\r\n'))}
 
-/* Send notification: a notice to members' phones through the Members app (Android app 1.6 and later, with
-   notifications allowed). A picture made outside (festival wishes, offers) is uploaded, made smaller and sent with
-   a title and text; the app shows it in the notification and keeps it on its Home screen for 15 days.
-   The server sends in batches; at most 5 notices a day. */
-const NP={};
-function pageNotify(){const P=NP;if(!P.st&&!P.loading&&window.cmApi)npLoad();const s=P.st;
- const gs=(S.groups||[]).filter(g=>!gIsClosed(g)).map(g=>g.name).filter(Boolean).sort();
+/* Send notification: notices to members' phones through the Members app (Android app 1.6 and later, with
+   notifications allowed). Three kinds:
+   - Picture / message: a picture made outside (festival wishes, offers) with a title and text; shown in the app 15 days.
+   - Balance payable: each member gets their own amount for the group (or all groups); the app keeps showing it
+     until they have paid. Members with nothing to pay are left out.
+   - Before auction: their group's auction date, time and venue; shown in the app until the auction day.
+   The words of the reminders are templates: the server fills in {name}, {amount}... for each member from their app page.
+   The server sends in batches. Limits: 5 picture notices a day; each reminder once a day per group. */
+const NP={kind:'notice',lang:'en',days:3};
+const NPT={due:{en:['Payment reminder: {group}','Dear {name}, {amount} is payable on your chit {group} (ticket {ticket}). Please pay at the earliest to avoid penalty. You can pay in this app.'],
+  kn:['ಪಾವತಿ ಜ್ಞಾಪನೆ: {group}','ಆತ್ಮೀಯ {name}, ನಿಮ್ಮ ಚೀಟಿ {group} (ಟಿಕೆಟ್ {ticket}) ನಲ್ಲಿ {amount} ಪಾವತಿಸಬೇಕಾಗಿದೆ. ದಂಡ ತಪ್ಪಿಸಲು ದಯವಿಟ್ಟು ಬೇಗನೆ ಪಾವತಿಸಿ. ಈ ಆ್ಯಪ್‌ನಲ್ಲೇ ಪಾವತಿಸಬಹುದು.']},
+ auction:{en:['Auction on {adate}: {group}','Dear {name}, the auction of your chit {group} will be held on {when} at {venue}. Please attend in person or send a representative.'],
+  kn:['{adate} ರಂದು ಹರಾಜು: {group}','ಆತ್ಮೀಯ {name}, ನಿಮ್ಮ ಚೀಟಿ {group} ನ ಹರಾಜು {when} ರಂದು {venue} ನಲ್ಲಿ ನಡೆಯಲಿದೆ. ದಯವಿಟ್ಟು ಖುದ್ದಾಗಿ ಅಥವಾ ಪ್ರತಿನಿಧಿಯ ಮೂಲಕ ಹಾಜರಾಗಿ.']}};
+const NPH={due:'{name} member’s name, {amount} amount payable now (with penalty), {group} group, {ticket} ticket',auction:'{name} member’s name, {group} group, {adate} auction date, {when} date and time, {venue} venue, {ticket} ticket'};
+function npKind(k){NP.kind=k;if(k!=='notice'){const w=NPT[k][NP.lang];NP.title=w[0];NP.body=w[1]}else{NP.title='';NP.body=''}NP.prog='';render()}
+function npLang(l){NP.lang=l;if(NP.kind!=='notice'){const w=NPT[NP.kind][l];NP.title=w[0];NP.body=w[1]}render()}
+/* the coming auction date of a group (as the member app shows it) */
+function npNext(g){const as=auctionsOf(g.id).slice().sort((a,b)=>a.no-b.no),k=as.length,last=as[k-1];if(k>=num(g.n)||gIsClosed(g))return'';
+ let n='';if(last&&last.nextDate&&last.nextDate>=today())n=last.nextDate;else{try{n=iso(schedDate(g,k+1))}catch(e){n=''}}return n&&n>=today()?n:''}
+function pageNotify(){const P=NP;if(!P.st&&!P.loading&&window.cmApi)npLoad();const s=P.st,K=P.kind;
+ const gl=(S.groups||[]).filter(g=>!gIsClosed(g)&&g.name).sort((a,b)=>a.name.localeCompare(b.name));
  if(P.title==null)P.title='';if(P.body==null)P.body='';
- return utHead('Send notification','A notice with a picture (festival wishes, offers, news) to members’ phones through the Members app.')+`<div class="card">
+ const g1=P.g?gl.find(g=>g.name===P.g):null,nx=g1?npNext(g1):'',soon=K==='auction'&&!P.g?gl.map(g=>[g,npNext(g)]).filter(([g,d])=>d&&d<=iso(new Date(Date.now()+P.days*864e5))):[];
+ const tabs=[['notice','Picture / message'],['due','Balance payable'],['auction','Before auction']];
+ return utHead('Send notification','Notices to members’ phones through the Members app: pictures (festival wishes, offers), balance payable reminders and auction notices.')+`<div class="card">
  ${!window.cmApi?'<p class="muted" style="margin:0">Needs the office app to be online.</p>':!s?`<p class="muted" style="margin:0">${P.err?esc(P.err):'Checking…'}</p>`:!s.on?`<p class="warn" style="margin:0">Notifications are not switched on yet. The Firebase key has to be set on the server first (one-time setup).</p>`:`
- <p class="muted" style="margin:0 0 10px">Members who have the app and allowed notifications get it on their phone, with the picture. It also stays on the Home screen of their app for 15 days. <b>${s.phones}</b> phone${s.phones===1?'':'s'} (${s.members} member${s.members===1?'':'s'}) have notifications on. ${s.left} of 5 notices left today.</p>
- <div class="fg"><label class="f">Picture (JPG or PNG, optional)<input type="file" accept="image/jpeg,image/png,image/webp" onchange="npFile(this)"></label>
- <label class="f">Send to<select onchange="NP.g=this.value"><option value="">All members with the app</option>${gs.map(n=>`<option value="${esc(n)}" ${P.g===n?'selected':''}>Members of ${esc(n)}</option>`).join('')}</select></label></div>
- ${P.file?`<div style="margin:0 0 10px"><img src="${P.file}" alt="Picture to send" style="max-width:260px;max-height:260px;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.2)"> <button class="btn g sm" onclick="NP.file=null;render()">Remove picture</button></div>`:''}
+ <div class="row" style="gap:6px;margin-bottom:12px">${tabs.map(([k,l])=>`<button class="btn${K===k?'':' g'}" onclick="npKind('${k}')">${l}</button>`).join('')}</div>
+ <p class="muted" style="margin:0 0 10px">${K==='notice'?`Sent with the picture, and kept on the Home screen of the app for 15 days. ${s.left} of 5 picture notices left today.`:K==='due'?'Each member gets their own amount payable now (installments due and penalty) for the chosen group, or for all their chits. Members with nothing to pay are left out. The reminder stays on the Home screen of their app until they pay, with a Pay now button.':'Each member gets the auction date, time and venue of their group. The notice stays on the Home screen of their app until the auction day.'}
+ <b>${s.phones}</b> phone${s.phones===1?'':'s'} (${s.members} member${s.members===1?'':'s'}) have notifications on.</p>
+ <div class="fg">${K==='notice'?`<label class="f">Picture (JPG or PNG, optional)<input type="file" accept="image/jpeg,image/png,image/webp" onchange="npFile(this)"></label>`:''}
+ <label class="f">Send to<select onchange="NP.g=this.value;render()"><option value="">${K==='auction'?'Every group with an auction soon':K==='due'?'All groups (each member’s total)':'All members with the app'}</option>${gl.map(g=>`<option value="${esc(g.name)}" ${P.g===g.name?'selected':''}>Members of ${esc(g.name)}</option>`).join('')}</select></label>
+ ${K==='auction'&&!P.g?`<label class="f">Auction within<select onchange="NP.days=+this.value;render()">${[1,2,3,5,7].map(n=>`<option value="${n}" ${P.days===n?'selected':''}>the next ${n} day${n>1?'s':''}</option>`).join('')}</select></label>`:''}
+ ${K!=='notice'?`<label class="f">Language<select onchange="npLang(this.value)"><option value="en" ${P.lang==='en'?'selected':''}>English</option><option value="kn" ${P.lang==='kn'?'selected':''}>ಕನ್ನಡ (Kannada)</option></select></label>`:''}</div>
+ ${K==='auction'?(P.g?(nx?`<p style="margin:0 0 10px">Next auction of <b>${esc(P.g)}</b>: <b>${dmy(nx)}</b>${g1.aTimeFrom?', '+esc(g1.aTimeFrom):''}${g1.venue?', '+esc(g1.venue):''}</p>`:`<p class="warn" style="margin:0 0 10px">${esc(P.g)} has no coming auction date.</p>`)
+   :`<p style="margin:0 0 10px">${soon.length?`Groups with an auction in the next ${P.days} day${P.days>1?'s':''}: ${soon.map(([g,d])=>`<b>${esc(g.name)}</b> (${dmy(d)})`).join(', ')}`:`<span class="warn">No group has an auction in the next ${P.days} day${P.days>1?'s':''}.</span>`}</p>`):''}
+ ${K==='notice'&&P.file?`<div style="margin:0 0 10px"><img src="${P.file}" alt="Picture to send" style="max-width:260px;max-height:260px;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.2)"> <button class="btn g sm" onclick="NP.file=null;render()">Remove picture</button></div>`:''}
  <div class="fg"><label class="f">Title (shown in bold)<input maxlength="80" value="${esc(P.title)}" placeholder="e.g. Merry Christmas from ${esc(S.company||'us')}" oninput="NP.title=this.value"></label>
- <label class="f w2">Text under the title (optional)<textarea rows="2" maxlength="240" oninput="NP.body=this.value">${esc(P.body)}</textarea></label></div>
- <div class="row" style="align-items:center"><button class="btn" onclick="npSend()" ${P.busy||!s.left?'disabled':''}>${P.busy?'Sending…':'Send notification'}</button><span id="np_pp" class="muted">${esc(P.prog||'')}</span></div>
- ${(s.recent||[]).length?`<h3 style="margin:16px 0 6px">Sent before</h3><table class="t"><thead><tr><th>Sent</th><th>Title</th><th>To</th><th class="num">Phones</th><th class="num">Delivered</th><th>By</th></tr></thead><tbody>${s.recent.map(r=>`<tr><td>${dmy(new Date(Date.parse(r.created_at)+19800000).toISOString())}</td><td>${esc(r.title)}</td><td>${esc(r.target||'All members')}</td><td class="num">${r.total}</td><td class="num">${r.sent}${r.status==='sending'?' (stopped)':r.status==='failed'?' (failed)':''}</td><td>${esc(r.made_by||'')}</td></tr>`).join('')}</tbody></table>`:''}`}</div>`}
+ <label class="f w2">${K==='notice'?'Text under the title (optional)':'Message'}<textarea rows="3" maxlength="300" oninput="NP.body=this.value">${esc(P.body)}</textarea></label></div>
+ ${K!=='notice'?`<p class="muted" style="margin:0 0 10px">Filled in for each member: ${NPH[K]}.</p>`:''}
+ <div class="row" style="align-items:center"><button class="btn" onclick="npSend()" ${P.busy||(K==='notice'&&!s.left)||(K==='auction'&&(P.g?!nx:!soon.length))?'disabled':''}>${P.busy?'Sending…':'Send notification'}</button><span id="np_pp" class="muted">${esc(P.prog||'')}</span></div>
+ ${(s.recent||[]).length?`<h3 style="margin:16px 0 6px">Sent before</h3><table class="t"><thead><tr><th>Sent</th><th>Kind</th><th>Title</th><th>To</th><th class="num">Phones</th><th class="num">Delivered</th><th class="num">Left out</th><th>By</th></tr></thead><tbody>${s.recent.map(r=>`<tr><td>${dmy(new Date(Date.parse(r.created_at)+19800000).toISOString())}</td><td>${{due:'Balance payable',auction:'Before auction'}[r.kind]||'Picture / message'}</td><td>${esc(r.title)}</td><td>${esc(r.target||'All')}</td><td class="num">${r.total}</td><td class="num">${r.sent}${r.status==='sending'?' (stopped)':r.status==='failed'?' (failed)':''}</td><td class="num">${r.skipped||''}</td><td>${esc(r.made_by||'')}</td></tr>`).join('')}</tbody></table>`:''}`}</div>`}
 async function npLoad(){NP.loading=1;try{NP.st=await window.cmApi('GET','/push/status');NP.err=''}catch(e){NP.err=e.message||String(e)}NP.loading=0;if(ui.page==='notify')render()}
 /* the picture is made smaller (longest side 1440) and saved as JPEG so it suits phones */
 function npFile(inp){const f=inp.files[0];if(!f)return;if(!/^image\//.test(f.type))return note('Choose a picture file (JPG or PNG). PDF and other files cannot be shown in a notification.','bad');
  const r=new FileReader();r.onload=()=>{const im=new Image;im.onload=()=>{const k=Math.min(1,1440/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);let u=c.toDataURL('image/jpeg',.85);if(u.length>1300000)u=c.toDataURL('image/jpeg',.65);NP.file=u;render()};im.onerror=()=>note('This picture could not be read.','bad');im.src=r.result};r.readAsDataURL(f)}
-async function npSend(){const P=NP;if(P.busy)return;const title=String(P.title||'').trim();if(!title)return note('Write a title for the notification.','bad');
- const to=P.g?'the members of '+P.g:'all members who have the app';
- if(!confirm('Send this '+(P.file?'picture':'message')+' as a notification to '+to+'?\n\n'+title+'\n\nThis cannot be taken back once sent.'))return;
+async function npSend(){const P=NP,K=P.kind;if(P.busy)return;const title=String(P.title||'').trim(),body=String(P.body||'').trim();if(!title)return note('Write a title for the notification.','bad');if(K!=='notice'&&!body)return note('Write the message.','bad');
+ const g1=P.g?(S.groups||[]).find(g=>g.name===P.g):null,adate=g1?npNext(g1):'';
+ if(K==='auction'&&P.g&&!adate)return note(P.g+' has no coming auction date.','bad');
+ if(K==='auction'&&!P.g&&!(S.groups||[]).some(g=>!gIsClosed(g)&&(d=>d&&d<=iso(new Date(Date.now()+P.days*864e5)))(npNext(g))))return note('No group has an auction in the next '+P.days+' days.','bad');
+ const what=K==='due'?'the balance payable reminder':K==='auction'?'the auction notice':'this '+(P.file?'picture':'message');
+ const to=P.g?'the members of '+P.g:K==='auction'?'members of every group with an auction in the next '+P.days+' day'+(P.days>1?'s':''):K==='due'?'all members with dues':'all members who have the app';
+ if(!confirm('Send '+what+' as a notification to '+to+'?\n\n'+title+'\n\nThis cannot be taken back once sent.'))return;
  P.busy=1;P.prog='Starting…';render();
- try{const r=await window.cmApi('POST','/push',{title,body:String(P.body||'').trim(),image:P.file||'',group:P.g||''});let x={done:false,sent:0,failed:0,total:r.total};
-  while(!x.done){x=await window.cmApi('POST','/push/'+r.id+'/next',{});P.prog='Sent to '+x.sent+' of '+x.total+' phones'+(x.failed?' ('+x.failed+' not delivered)':'');const e=$('np_pp');if(e)e.textContent=P.prog}
-  log('Notification sent: '+title+' to '+(P.g||'all members')+', '+x.sent+' of '+x.total+' phones');note('Notification sent to '+x.sent+' of '+x.total+' phones.'+(x.failed?' '+x.failed+' could not be delivered (the app was removed or notifications were turned off).':''));
-  P.file=null;P.title='';P.body=''}
+ try{if(K!=='notice'&&window.cmMvPublish){P.prog='Bringing members’ app pages up to date…';const e=$('np_pp');if(e)e.textContent=P.prog;try{await window.cmMvPublish()}catch(e){}}
+  const r=await window.cmApi('POST','/push',{kind:K,lang:P.lang,title,body,image:K==='notice'?P.file||'':'',group:P.g||'',adate,days:P.days});let x={done:false,sent:0,failed:0,skipped:0,total:r.total};
+  while(!x.done){x=await window.cmApi('POST','/push/'+r.id+'/next',{});P.prog='Sent to '+x.sent+' of '+x.total+' phones'+(x.skipped?', '+x.skipped+' left out ('+(K==='due'?'nothing to pay':'no auction')+')':'')+(x.failed?', '+x.failed+' not delivered':'');const e=$('np_pp');if(e)e.textContent=P.prog}
+  log('Notification sent ('+({due:'balance payable',auction:'before auction'}[K]||'picture / message')+'): '+title+' to '+(P.g||'all')+', '+x.sent+' of '+x.total+' phones');
+  note('Notification sent to '+x.sent+' of '+x.total+' phones.'+(x.skipped?' '+x.skipped+' left out ('+(K==='due'?'nothing to pay':'no auction')+').':'')+(x.failed?' '+x.failed+' could not be delivered (the app was removed or notifications were turned off).':''));
+  if(K==='notice'){P.file=null;P.title='';P.body=''}}
  catch(e){note(e.message||String(e),'bad');P.prog=''}
  P.busy=0;P.st=null;render()}
 

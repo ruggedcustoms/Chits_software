@@ -277,10 +277,23 @@ function scoreCard(){const s=DATA.member&&DATA.member.score;if(!s)return'';const
  ${has?`<div class="kv" style="margin-top:8px"><span>${t('psEarly')}</span><span>${s.early||0}</span></div><div class="kv"><span>${t('onTime')}</span><span style="color:var(--good)">${s.ontime||0}</span></div><div class="kv"><span>${t('lateN')}</span><span>${s.late||0}</span></div><div class="kv"><span>${t('psOver')}</span><span style="color:var(--bad)">${s.over||0}</span></div>`:`<div class="muted" style="margin-top:8px">${t('pscNone')}</div>`}
  <div class="muted" style="font-size:.78rem;margin-top:6px">${t('pscNote')}</div></div>`}
 /* a receipt in a pop-up, with its download */
-/* notices from the office (sent as push notifications; shown here for 15 days) */
-function ntcCards(){const l=(DATA.notices||[]).filter(n=>n.d>=iso(new Date(Date.now()-15*864e5))).slice(0,3);if(!l.length)return'';
- return`<h2>${t('ntcT')}</h2>`+l.map(n=>`<div class="card" role="button" tabindex="0" style="cursor:pointer;padding:0;overflow:hidden" onclick="st.ntc='${n.id}';draw()">${n.img?`<img src="${esc(n.img)}" alt="" loading="lazy" style="display:block;width:100%;max-height:480px;object-fit:contain;background:rgba(127,127,127,.12)">`:''}<div style="padding:10px 14px"><b>${esc(n.t)}</b> <span class="muted" style="font-size:.8rem">${dmy(n.d)}</span>${n.x?`<div style="margin-top:4px">${esc(n.x)}</div>`:''}</div></div>`).join('')}
-function ntcPopHtml(){if(!st.ntc)return'';const n=(DATA.notices||[]).find(x=>x.id===st.ntc);if(!n){st.ntc=null;return''}
+/* notices from the office (sent as push notifications). Pictures show for 15 days; a balance payable reminder shows
+   until the member has paid (worked out again from their dues each time); a before-auction notice until the auction day.
+   The words of reminders are filled in here from the member's own chits (same rules as fillFor on the server). */
+function ntcFill(n){const td=iso(new Date()),ch=(DATA.chits||[]).filter(c=>!c.closed&&(!n.target||c.group===n.target)),v={name:(DATA.member&&DATA.member.name)||''};
+ if(n.kind==='due'){const pk=ch.map(c=>({c,d:(c.rows||[]).filter(r=>!r.paid).reduce((q,r)=>q+(r.left!=null?r.left:r.payable||0)+(r.pen||0),0)})).filter(x=>x.d>0.5);if(!pk.length)return null;
+  v.amount=inr(pk.reduce((q,x)=>q+x.d,0));v.group=[...new Set(pk.map(x=>x.c.group))].join(', ');v.ticket=pk.map(x=>x.c.ticket).join(', ')}
+ else if(n.kind==='auction'){if(n.exp&&n.exp<td)return null;const pk=ch.filter(c=>c.next&&c.next>=td&&(n.target||!n.exp||c.next<=n.exp)).sort((a,b)=>a.next.localeCompare(b.next));if(!pk.length)return null;
+  const c=pk[0];v.group=c.group;v.ticket=String(c.ticket);v.adate=dmy(c.next);v.when=dmy(c.next)+(c.time?', '+c.time:'');v.venue=c.venue||(n.lang==='kn'?'ನಮ್ಮ ಕಚೇರಿ':'our office')}
+ else return{t:n.t,x:n.x};
+ const f=x=>String(x||'').replace(/\{(\w+)\}/g,(m,k)=>v[k]!=null?v[k]:m);return{t:f(n.t),x:f(n.x)}}
+function ntcList(){const td15=iso(new Date(Date.now()-15*864e5)),seen=new Set(),out=[];
+ (DATA.notices||[]).forEach(n=>{const k=(n.kind||'notice')+'|'+(n.target||'');if(n.kind&&n.kind!=='notice'){if(seen.has(k))return;seen.add(k)}else if(n.d<td15)return;
+  const w=ntcFill(n);if(w)out.push(Object.assign({},n,{t:w.t,x:w.x}))});return out}
+function ntcCards(){const all=ntcList(),rem=all.filter(n=>n.kind==='due'||n.kind==='auction'),l=all.filter(n=>!n.kind||n.kind==='notice').slice(0,3);if(!all.length)return'';
+ return rem.map(n=>`<div class="note" style="margin-top:10px;${n.kind==='due'?'border-left:4px solid #d97706':'border-left:4px solid #2563eb'}"><b>${n.kind==='due'?'&#128176; ':'&#128197; '}${esc(n.t)}</b><div style="margin-top:4px">${esc(n.x)}</div>${n.kind==='due'&&canPay()?`<button class="btn" style="margin-top:8px" onclick="openPay()">${t('pay')}</button>`:''}</div>`).join('')
+ +(l.length?`<h2>${t('ntcT')}</h2>`:'')+l.map(n=>`<div class="card" role="button" tabindex="0" style="cursor:pointer;padding:0;overflow:hidden" onclick="st.ntc='${n.id}';draw()">${n.img?`<img src="${esc(n.img)}" alt="" loading="lazy" style="display:block;width:100%;max-height:480px;object-fit:contain;background:rgba(127,127,127,.12)">`:''}<div style="padding:10px 14px"><b>${esc(n.t)}</b> <span class="muted" style="font-size:.8rem">${dmy(n.d)}</span>${n.x?`<div style="margin-top:4px">${esc(n.x)}</div>`:''}</div></div>`).join('')}
+function ntcPopHtml(){if(!st.ntc)return'';const n=ntcList().find(x=>x.id===st.ntc);if(!n){st.ntc=null;return''}
  return`<div onclick="if(event.target===this){st.ntc=null;draw()}" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:60;padding:12px"><div class="card" role="dialog" aria-label="${esc(n.t)}" style="width:100%;max-width:520px;margin:0;max-height:94vh;overflow:auto">${n.img?`<img src="${esc(n.img)}" alt="" style="display:block;width:100%;border-radius:10px">`:''}
  <div style="margin-top:10px"><b>${esc(n.t)}</b>${n.x?`<div style="margin-top:4px">${esc(n.x)}</div>`:''}</div>
  ${n.img?`<button class="btn block" style="margin-top:12px" onclick="ntcShare('${n.id}')">${t('ntcShare')}</button>`:''}<button class="btn ghost block" style="margin-top:8px" onclick="st.ntc=null;draw()">${t('close')}</button></div></div>`}

@@ -1230,6 +1230,7 @@
     return out.length;
   }
   window.cmAvPublish = avPublish;
+  window.cmMvPublish = mvPublish;
   window.cmAgAll = async (on) => {
     if (on) delete S.agOwn; else S.agOwn = true;
     log(on ? 'Collection agent app: every agent sees all the subscribers' : 'Collection agent app: each agent sees only their own tickets');
