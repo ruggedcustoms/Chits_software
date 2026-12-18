@@ -259,6 +259,16 @@ window.addEventListener('online',()=>{ST.off=false;sync(true).then(()=>refresh(t
 window.addEventListener('offline',()=>{ST.off=true;draw()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&TOKEN)refresh(true)});
 draw();if(TOKEN)refresh();
+
+/* pull down from the top of the screen to reload */
+(function(){let y0=null,dy=0,busy=false,el=null;
+const inFix=n=>{for(;n&&n.nodeType===1;n=n.parentElement)if(getComputedStyle(n).position==='fixed')return true;return false};
+const dot=()=>{if(el)return el;el=document.createElement('div');el.id='ptr';el.style.cssText='position:fixed;left:50%;top:0;z-index:9999;width:38px;height:38px;margin-left:-19px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;transform:translateY(-50px);opacity:0;pointer-events:none';el.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#F28C28" stroke-width="2.6" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>';document.body.appendChild(el);if(!document.getElementById('ptrk')){const s=document.createElement('style');s.id='ptrk';s.textContent='@keyframes ptrs{to{transform:rotate(360deg)}}#ptr.spin svg{animation:ptrs .8s linear infinite}';document.head.appendChild(s)}return el};
+const put=(d,spin)=>{const e=dot();e.style.transition=d===0?'transform .2s,opacity .2s':'none';e.style.transform='translateY('+(d===0?-50:Math.min(d,90)-30)+'px)';e.style.opacity=d===0?0:Math.min(1,d/70);e.classList.toggle('spin',!!spin);const s=e.querySelector('svg');if(!spin&&s)s.style.transform='rotate('+d*3+'deg)'};
+document.addEventListener('touchstart',e=>{if(busy||e.touches.length!==1){y0=null;return}const m=e.target.closest&&e.target.closest('main');if(!m||m.scrollTop>0||inFix(e.target)||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'')){y0=null;return}y0=e.touches[0].clientY;dy=0},{passive:true});
+document.addEventListener('touchmove',e=>{if(y0===null)return;const m=e.target.closest&&e.target.closest('main');if(m&&m.scrollTop>0){y0=null;put(0);return}dy=(e.touches[0].clientY-y0)*.5;if(dy>5)put(dy);else if(dy<0){y0=null;put(0)}},{passive:true});
+document.addEventListener('touchend',async()=>{if(y0===null)return;y0=null;if(dy<70){put(0);return}busy=true;put(70,true);try{await refresh(false)}catch(x){}busy=false;put(0)});
+})();
 </script>
 
 </body></html>
