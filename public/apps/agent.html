@@ -97,6 +97,9 @@ nav{background:var(--card)}
 .login{background:var(--page);justify-content:flex-start}
 .lcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:6px}
 .lcard .logo{display:none}
+
+/* tablets: use the wider screen, with larger text and buttons */
+@media (min-width:700px){html{font-size:19px}body{font-size:18px!important}.app{max-width:min(100%,920px)}main{padding:22px 30px 32px!important}.login{width:100%;max-width:600px;margin:0 auto}nav button svg{width:28px;height:28px}nav button{font-size:.8rem}}
 </style>
 <script>(function(){var r=document.documentElement,f=function(){if(r.getAttribute('data-theme')!=='light')r.setAttribute('data-theme','light')};f();try{new MutationObserver(f).observe(r,{attributes:true,attributeFilter:['data-theme']})}catch(e){}})();</script>
 <div class="app" id="app"></div>
