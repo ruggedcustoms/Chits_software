@@ -1495,9 +1495,19 @@
     }).filter(Boolean);
     return SH.local;
   }
+  // Only this browser's copies that can be this company's: not already moved to another company, and with the same name.
+  // (A new company must never be offered another company's data, for example Shakambari's copy when MRJ signs in.)
+  const nameKey = (n) => String(n || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 6);
+  function myLocalCos() {
+    if (!SH.st) return [];
+    let moved = [];
+    try { moved = JSON.parse(store.get(MOVED_KEY) || '[]'); } catch (e) { /* none */ }
+    const me = nameKey(SH.st.company.name), co = store.get(CO_KEY);
+    return localCos().filter((c) => !moved.some((m) => m.key === c.key && m.co !== co) && nameKey(c.name) === me);
+  }
   function moveCard() {
     if (SH.on || !SH.st || SH.st.version > 0 || !SH.st.me.perms.all) return '';
-    const cos = localCos();
+    const cos = myLocalCos();
     const onName = SH.st.company.name;
     const intro = '<h2 style="margin-top:0">Move the office data to the server</h2><p><b>' + esc(onName) + '</b> has no shared data on the server yet. '
       + 'Once its data is moved, every staff member works on the same data from any computer, with their own login (Masters, Staff and roles).</p>';
@@ -1509,11 +1519,16 @@
       + '<p class="muted">This browser keeps its own copy as a backup, but changes made in it afterwards are not saved. Copy a backup first (Utilities, Backup and restore) to be extra safe.</p></div>';
   }
   window.cmMoveAsk = (key) => {
-    const c = localCos().find((x) => x.key === key);
+    const c = myLocalCos().find((x) => x.key === key);
     if (!c) return;
     const same = c.name.toLowerCase().replace(/[^a-z]/g, '').slice(0, 6) === SH.st.company.name.toLowerCase().replace(/[^a-z]/g, '').slice(0, 6);
     askConfirm((same ? '' : 'CHECK THE NAMES: ') + 'Move "' + c.name + '" (' + c.groups + ' groups, ' + c.persons + ' members, ' + c.receipts + ' receipts) from this browser to the server as the data of "' + SH.st.company.name + '"?', () => shMove(key));
   };
+  async function shStartEmpty(st) {
+    const text = JSON.stringify(norm({ company: st.company.name }));
+    const r = await shSend('PUT', '/office-data/snapshot?kind=import&sha=' + (await sha256(text)), await gzipBytes(text), 'application/octet-stream');
+    if (r && r.conflict) return; // another computer started it first: fine
+  }
   async function shMove(key) {
     showBusy(true, 'Moving the data to the server…');
     let error = null, done = null;
@@ -1621,6 +1636,10 @@
     try { st = await api('GET', '/office-data/state'); } catch (e) { if (e.status !== 404 && e.status !== 403) throw e; }
     SH.st = st;
     SH.local = null;
+    // A new company (no shared data yet, and no copy of its own in this browser): the owner starts it with empty shared data.
+    if (st && !st.version && st.me.perms.all && !myLocalCos().length) {
+      try { await shStartEmpty(st); st = await api('GET', '/office-data/state'); SH.st = st; } catch (e) { console.warn('Could not start empty shared data', e); }
+    }
     if (st && st.version > 0) {
       LIC = st.me.licence || null;
       COID = st.company.id;
