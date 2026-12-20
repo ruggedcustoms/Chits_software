@@ -3933,6 +3933,11 @@ function imEngine(){
  const memberH=r=>{const o=r.o,w=[];if(!o.name)return['err','Name is empty'];
   let mv=null;if(o.mno){const d=o.mno.replace(/\D/g,'');if(!d)return['err','Member no. "'+o.mno+'" has no digits'];mv=+d}
   const link=(p,why)=>{if(o.oldCode){if(!p.oldCode)p.oldCode=o.oldCode;else if(low(p.oldCode)!==low(o.oldCode)&&!(p.oldAlt||[]).some(c=>low(c)===low(o.oldCode)))(p.oldAlt=p.oldAlt||[]).push(o.oldCode);idx(p)}
+   /* a member already in the software: details the file has and the member does not (mobile, address...) are filled in, nothing is overwritten */
+   const fill=[],put=(k,v,l)=>{v=String(v==null?'':v).trim();if(v&&!String(p[k]==null?'':p[k]).trim()){p[k]=v;fill.push(l)}},m10=String(o.mobile||'').replace(/\D/g,'').replace(/^(91|0)(?=[6-9]\d{9}$)/,'');
+   put('res_mobile',/^[6-9]\d{9}$/.test(m10)?m10:'','mobile');put('res_phone',o.mobile2,'alternate mobile');put('res_email',o.email,'email');put('res_addr',o.address,'address');
+   put('res_city',o.city,'city');put('res_district',o.district,'district');put('res_state',o.state,'state');put('res_pin',o.pin,'pin code');{const d=pdate(o.dob);put('dob',d||'','date of birth')}
+   if(fill.length){idx(p);return['ok','Already in the software ('+p.name+', '+mno(p)+'): filled in the missing '+fill.join(', ')]}
    return['skip',why+' ('+p.name+', '+mno(p)+(o.oldCode&&low(o.oldCode)!==low(p.oldCode)?'; old code '+o.oldCode+' kept with this member':'')+')']};
   /* the old software gave some codes twice (e.g. once per branch): when the code's member in the app is plainly
      another person (no shared name word, another mobile), add this one as a new member without the code */
