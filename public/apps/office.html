@@ -6186,6 +6186,59 @@ ucodrr27i8 lo6sjuz7i7
    ds.forEach(d=>dmMerge(k.id,d.id));S.persons=S.persons.filter(p=>!ids.has(p.id));n+=ds.length;kept.push(rec);log('Merged duplicate member '+nos+' into '+k.name+' ('+mno(k)+'); '+rec.tickets.length+' ticket(s) moved')});
   S.fixKept=S.fixKept||{};S.fixKept['mrj-merge-dup']=kept;S.fixes.push('mrj-merge-dup');save();
   FIXMSG=(FIXMSG?FIXMSG+' ':'')+n+' duplicate members merged into '+kept.length+' members, with all their tickets.'+(skip.length?' NOT merged, please check: '+skip.join(', ')+'.':'')}}
+ /* MRJ Chits: tickets enrolled to the family member whose phone number matched, moved to the member named in the old software's
+    enrolment list (asked by the owner 21-12-2026). Each row: member now, right member, enrolment id(s). A ticket is skipped if it was
+    changed since or a member is gone. The shared phone number is added to the right member when that one has none. */
+ {const Q=`b4n3pel7j9 zet4y8o7j9 i4z8jp1qkn 0sfgvswqkn svr3bx5ql7 ms8qfqlql8 obq473iqlc
+3ib2lbf7i5 xjndbvr7j9 r7vd6ixqkr c7yetm7qkr yea4139qkr eb0hlygqks
+fmvvb397i0 hykln467i1 c0ytd8eqkr
+a0ya2f27hx 8ed7ppc7i1 w5ryzi9qkr fu8wmw1qks 64zc5meqkz
+4qqzf1v7iz aa11kg87j8 hjkmtb9qks gf8y1i0qks f89t4kaql1 h0fgaj1ql1 fhifw8dql1 2sg41oaql1
+nuqfw6a7j7 9nqbbbz7i8 spctb9hqks aqf0e5aqks
+3ib2lbf7i5 u6rkdr97i9 d82w9m6qkv ncnflf0qkv
+jzhxdkz7i8 7fy46kh7i8 n56h020qkv q1zzd4bql1 l6qfa5nqle 09wpufzqlh h4goukbqlz
+h9kzrkw7i8 prb1pnq7j8 wvi14jcqkv 2pq5ah2ql1
+adjnvyd7iu tn293eg7j9 va1k3ehqkv 2q8q2mxqkv la8ctq9qky 38r23frql1 q889dbsql2 ny939ntql7 auoi1e5qlg
+1ehatis7ix 8y9l2es7in huj1535qkv
+l06qlxr7hv p5qybib7hv es44rahqkw jqwebpgqky
+0tmjmua7i4 y5uh79x7j9 lm9j9paqky g1d9kitql8
+9rzo75k7hr wx5zmtt7j9 24fc37iqky 91g0cohqlb 9h07awuqlx tblptf1qlz
+qalv63z7i6 eectk267i6 2uhtuf4qky
+bg1p84w7j9 f81xatc7i8 wi5zx7lctx
+o9gqyvv7il gvl5o037j9 6uu5ovwqkz iletjbbql6 ldd0da7qlh
+2m7wy4b7j0 fohzvtb7i9 ig7ybm0ql1
+9mwvxqa7j0 ipjy0o57is 2j62uyfql1
+k96na937j9 yarirea7j3 7sphdnxcu8
+2m7wy4b7j0 g1w3msg7i7 p6dsbuuql5
+68hakis7j9 wncr43i7it nhl6iwpql6
+av7411t7i1 t8covn17hv 2trocfvql6 3r6jmreqlb ys93mvjqlh
+bnmnnwa7j8 qy6qu6u7hq rphvuwmcug
+mwb3uto7hs jefi8x57hs hhggdpjqla
+s48dvbb7hw fydfbaf7j9 ecjmp5xqla 6acbk0lqla h2lpi3fqlm
+9rzo75k7hr ay7st3o7i8 3xsowxoqla
+e4twnnw7ia lko6hvn7j9 g39vyyhqlc
+o9gqyvv7il tcr4ayq7j8 cjvjd3vqld pamp0j1qle 70p5j4yqlz
+t8m69037j6 wqns6oz7j6 fd7zcducuy
+h34qe347i7 s5qem6n7ih wv61y8kqlh
+g5v4ddi7ib bjmuwh77ii ovjdntiqlh 983zzhnqm6 25hemffqm6 uean626qm6 lmnrb3iqm6
+rbue51k7j9 dbmv3967ia fobf03icvd pzspjxbcvo
+qalv63z7i6 7hyg3a17ho b3g669gqlt
+hz921zd7ia r00joi57j7 iaisstoqlx
+undgdxg7j7 gbusrxm7j8 9qzymvxcvj
+q0ljv6x7j9 cs5mqah7j4 ghnligucvj
+ybxz5n37j7 tmtupfu7j7 oh22fs3cvk
+ar0gunn7j1 a77qrd97im 0jvijl7qlz
+jxk3qez7ik 4nx3gj57il afbxvqycvl
+umqhata7ir r0hbs5a7ik 64wpabpqm6`.split('\n').map(l=>l.trim().split(' '));
+ if(!S.fixes.includes('mrj-name-fix')&&Q.some(q=>S.enrolls.some(e=>q.indexOf(e.id)>1))){const rec={tickets:[],phones:[]},skip=[];
+  Q.forEach(([a,b,...ids])=>{const f=P(a),t=P(b),done=[];ids.forEach(id=>{const e=S.enrolls.find(x=>x.id===id);if(e&&e.pid===b)return;
+    if(!e||!f||!t||e.pid!==a){skip.push(e?((G(e.gid)||{}).name||'?')+'/'+e.ticket:'a removed enrolment');return}
+    e.pid=b;['receipts','bidAdv','future','pdcs','calls'].forEach(k=>(S[k]||[]).forEach(x=>{if(x.gid===e.gid&&x.ticket==e.ticket&&x.pid===a&&!x.settled)x.pid=b}));
+    rec.tickets.push([id,a,b]);done.push(((G(e.gid)||{}).name||'?')+'/'+e.ticket)});
+   if(!done.length)return;if(!pmob(t)&&f.res_mobile){t.res_mobile=f.res_mobile;rec.phones.push([b,f.res_mobile])}
+   log('Ticket'+(done.length>1?'s ':' ')+done.join(', ')+' moved from '+f.name+' ('+mno(f)+') to '+t.name+' ('+mno(t)+'), the name in the old software')});
+  S.fixKept=S.fixKept||{};S.fixKept['mrj-name-fix']=rec;S.fixes.push('mrj-name-fix');save();
+  FIXMSG=(FIXMSG?FIXMSG+' ':'')+rec.tickets.length+' tickets moved to the member named in the old software.'+(skip.length?' NOT moved, please check: '+skip.join(', ')+'.':'')}}
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */
