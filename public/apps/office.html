@@ -6107,6 +6107,85 @@ function dataFixes(){S.fixes=S.fixes||[];const nm=x=>low(x).replace(/\s+/g,'');
    let moved=0;['receipts','bidAdv','future','pdcs','calls'].forEach(k=>(S[k]||[]).forEach(x=>{if(x.gid===g.id&&x.ticket==30&&x.pid===from&&!x.settled){x.pid=to.id;moved++}}));
    log(lbl+': cancelled AVINASH KUMAR SRIVASTAVA on 18-06-2024 (paid '+inr(paid)+', no charges, refund '+inr(paid)+', CRF '+c.vno+'); '+to.name+' enrolled from 18-06-2024; '+moved+' receipts and other records given to '+to.name);save();
    FIXMSG=(FIXMSG?FIXMSG+' ':'')+lbl+': AVINASH KUMAR SRIVASTAVA cancelled on 18-06-2024 (paid '+inr(paid)+', refund '+inr(paid)+', CRF '+c.vno+'; enter the refund payment under Member removal); '+to.name+' enrolled from 18-06-2024 with '+moved+' receipts ('+inr(rest.reduce((q,r)=>q+num(r.amount),0))+').'}}
+ /* MRJ Chits: members entered twice in the old software, checked and marked "same person" by the owner in the list of 21-12-2026.
+    Each row is the member to keep, then the duplicate(s). A row is skipped if a member is gone or the names no longer match. */
+ {const Q=`t8ddtjp7ib 2fejfov7i8
+8v21dtm7i8 cayllxi7ib
+xa4g6zw7j9 wuz8rxu7hy
+hod0xko7hp j6cnon97i4
+2yg4d4f7j8 1h8du377iw
+g1tj6sl7j8 5a3a33a7i3
+ccv91oj7j8 wliicsj7j9
+6lawfv97i8 8qovkbw7ia
+es4pn037j9 a948mot7j8
+cncm4j87j8 at27uvq7iy
+3aptjvr7hy j15yfr57hy
+6bmpkzb7i4 9wby7us7i4
+0w0nzrr7i8 k3qa56e7i9
+dwvs5ec7hw 0oe3xtb7j9
+gs49g307hp yk5fde37hv
+l5dfaw57hz jeigake7ho
+s6i2wyy7hy jvyyszh7hy
+jw1867y7hq 9vaxysv7hq
+fcgdnwh7hx c8h2gbe7ij
+azxxjny7im pbykfsu7iz
+k3f7wcc7i9 mhrsetw7j8
+jv19uel7i8 sjvvopp7i8
+owqopg07hx jhh4i727i9
+eghedto7j9 hkhzc9d7j9
+o6mdf9u7i9 8y7mxvi7j3
+xwjrzou7j8 i8z38197i8
+vdvx1nh7j8 5wwvu2i7i5 2z412sm7j8
+7c64wdh7i8 6b2mnh67i8
+hqsxcvp7j9 a8xme1c7i8
+ygq365w7i6 4uh1gkc7i6
+tlasvhr7i9 cvf752m7j9
+a244jet7ib 2um8dln7io
+ul8iv7l7hq 3wyl56l7i8
+9hpd61l7i0 0vb97b37hx
+munq1807i2 9wc53zl7i2
+alhnnyi7i7 gwjja3v7i7
+y7eqekj7i9 pq924u17i8 9ll156s7j9
+qyqfda07j9 e9pf5ev7i1
+31qt9nf7i1 3gqpnac7i1
+ewac3as7j8 qrzcbk17i4
+x8mxb2k7i8 6s80q3k7i8
+l38tahr7iy 07u8xkr7j0
+57o5dlf7i9 k4n8xn47ho iqapg3d7i9
+4at7daw7i7 89r3ouc7i7
+3kn9o2f7hr xtt4dku7ho
+20ghyqi7in hqmhcms7i7
+zyhdtjr7j9 9zc26ed7j9
+7e2zcrc7i4 o5yzpqj7j8
+ybko8847i8 thlu59s7i7
+cbl0dj17i8 b1ocbar7i8
+e0uhelb7j9 z48vqi57j8 s4v0zun7j8
+l1rjdvp7hr s25936o7i4
+85u2ac57j8 06pw1327i9
+hhn73zr7j8 ueqa8a17im
+1hrm72q7j9 rz7fz797iu
+t4e0rxc7j9 400nkmg7ja
+km1qslm7i9 qeshn9p7hr
+s3lqmtk7i0 w710x7a7i0
+wll9z447ho szvn33f7in
+adjnvyd7iu b1e998g7j6
+hfmgwsi7in 4zou9pu7i9
+jg5v1ci7i5 dozakkv7hx
+pq0au0c7j9 u08rp7d7i9
+0gcwzf47j9 eqggib47i9
+m2qjl0x7i1 sggo5l07i1
+odic42j7j8 e6jfq6r7j8
+6wwcp7v7j8 svrajcu7ix
+ucodrr27i8 lo6sjuz7i7
+47jjkeq7i8 0b5rtk57i8
+7sv0vqf7j8 c9vhoph7i8
+1ohpvtf7i8 avgwvke7i8`.split('\n').map(x=>x.trim().split(' '));
+ if(!S.fixes.includes('mrj-merge-dup')&&Q.some(q=>P(q[0]))){const kept=[],skip=[];let n=0;
+  Q.forEach(q=>{const k=P(q[0]),ds=q.slice(1).map(P).filter(Boolean);if(!k||!ds.length||ds.length<q.length-1||ds.some(d=>dmNorm(d.name)!==dmNorm(k.name))){skip.push(k?k.name+' ('+mno(k)+')':ds.length?ds[0].name+' ('+mno(ds[0])+')':'a member no longer in the list');return}
+   const ids=new Set(ds.map(d=>d.id)),rec={before:JSON.parse(JSON.stringify(k)),removed:JSON.parse(JSON.stringify(ds)),tickets:S.enrolls.filter(e=>ids.has(e.pid)).map(e=>[e.id,e.pid])},nos=ds.map(mno).join(', ');
+   ds.forEach(d=>dmMerge(k.id,d.id));S.persons=S.persons.filter(p=>!ids.has(p.id));n+=ds.length;kept.push(rec);log('Merged duplicate member '+nos+' into '+k.name+' ('+mno(k)+'); '+rec.tickets.length+' ticket(s) moved')});
+  S.fixKept=S.fixKept||{};S.fixKept['mrj-merge-dup']=kept;S.fixes.push('mrj-merge-dup');save();
+  FIXMSG=(FIXMSG?FIXMSG+' ':'')+n+' duplicate members merged into '+kept.length+' members, with all their tickets.'+(skip.length?' NOT merged, please check: '+skip.join(', ')+'.':'')}}
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */
