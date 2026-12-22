@@ -5642,9 +5642,9 @@ function winRisk(){const t=$('a_ticket')?+$('a_ticket').value:0,g=G(F.aucGroup);
  /* calendar button: a click on the right end opens the browser's own calendar */
  let pk=null,pkFor=null;
  document.addEventListener('click',e=>{const t=e.target;if(!t||!t._dmy||t.disabled||t.readOnly)return;const r=t.getBoundingClientRect();if(e.clientX<r.right-34)return;
-  if(!pk){pk=document.createElement('input');pk.type='date';pk._dmy=1;pk.tabIndex=-1;pk.setAttribute('aria-hidden','true');pk.style.cssText='position:fixed;opacity:0;width:1px;height:1px;padding:0;border:0;pointer-events:none';document.body.appendChild(pk);
+  if(!pk){pk=document.createElement('input');pk.type='date';pk._dmy=1;pk.tabIndex=-1;pk.setAttribute('aria-hidden','true');pk.style.cssText='position:absolute;opacity:0;padding:0;margin:0;border:0;pointer-events:none;box-sizing:border-box';document.body.appendChild(pk);
    pk.addEventListener('change',()=>{const el=pkFor;if(!el||!pk.value)return;el.value=pk.value;el._typ=0;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))})}
-  pkFor=t;pk.style.left=r.left+'px';pk.style.top=r.bottom+'px';NV.set.call(pk,t.value||'');if(t.min)pk.min=t.getAttribute('min');else pk.removeAttribute('min');if(t.getAttribute('max'))pk.max=t.getAttribute('max');else pk.removeAttribute('max');
+  pkFor=t;/* sits on the box's calendar button, in page (not window) position, so the browser opens its calendar just below the box even on a long, scrolled page */pk.style.left=(r.right-34+scrollX)+'px';pk.style.top=(r.top+scrollY)+'px';pk.style.width='34px';pk.style.height=r.height+'px';NV.set.call(pk,t.value||'');if(t.min)pk.min=t.getAttribute('min');else pk.removeAttribute('min');if(t.getAttribute('max'))pk.max=t.getAttribute('max');else pk.removeAttribute('max');
   try{pk.showPicker()}catch(x){t.focus()}},true)})();
 /* typing in a date box: wait until the person has finished before the page redraws */
 (()=>{const FQ='input:not([aria-hidden]),select,textarea,button,a[href]',
