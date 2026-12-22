@@ -6705,6 +6705,18 @@ nfxj5s1j1d uxabtlij1d e4am4xuj1d 1jmrmawj1d`.split(/\s+/));
   if(rec.length)log('"Dividend applies" changed to "From the next month" for '+rec.length+' groups, as in the old software (MKC-1 and MKC-2 stay "In the same month")');
   S.fixKept=S.fixKept||{};S.fixKept['mrj-div-next']=rec;S.fixes.push('mrj-div-next');save();
   if(rec.length)FIXMSG=(FIXMSG?FIXMSG+' ':'')+'Dividend now applies from the next month in '+rec.length+' groups, as in the old software.'}}
+ /* MRJ Chits: the 3,259 first-installment receipts made Advance receipt adjustments by 'mrj-adv-adj' had no advance receipt behind them, so the Advance
+    receipts list was empty and ADVANCE SUBSCRIPTION COLLECTION showed the money adjusted out with nothing received in. Each now gets its advance receipt
+    (F1, F2 ... in date order): same person, amount, date, mode, cheque and bank as the old register, adjusted in full into that receipt. The owner will
+    correct the dates and modes in the Advance receipts list. Undo data in S.fixKept['mrj-adv-rcpt']. */
+ if(!S.fixes.includes('mrj-adv-rcpt')&&S.fixKept&&S.fixKept['mrj-adv-adj']&&S.fixKept['mrj-adv-adj'].length){const M=new Map(S.receipts.map(r=>[r.id,r])),rec=[];let amt=0;S.future=S.future||[];
+  S.fixKept['mrj-adv-adj'].map(k=>[k,M.get(k[0])]).filter(([k,r])=>r&&!r.cancel&&r.mode==='Advance receipt adjustment'&&!r.fut).sort(([,a],[,b])=>String(a.date).localeCompare(String(b.date))||a.no-b.no).forEach(([k,r])=>{
+   const c=k[3]||{},a=num(r.amount),f={id:uid(),no:(S.seq.f=(S.seq.f||0)+1),date:r.date,mode:k[1],debit:k[2]||'',pid:r.pid,agent:'',tr:'',amount:a,bankCharge:0,otherCharge:0,
+    note:'Old receipt '+(r.oldNo||'')+', '+((G(r.gid)||{}).name||'')+'/'+r.ticket+' (old collection register)',chq:{no:c.no||'',bank:c.bank||'',date:c.date||'',place:c.place||''},adj:[{rid:r.id,amt:a,date:r.date,gid:r.gid,t:r.ticket}],cancel:false};
+   S.future.push(f);rec.push([r.id,f.id,r.tr===undefined?null:r.tr,r.reason===undefined?null:r.reason]);r.fut=f.id;r.tr='F'+f.no;r.reason='Adjusted from advance receipt F'+f.no+(r.reason?'; '+r.reason:'');amt+=a});
+  if(rec.length)log(rec.length+' advance receipts ('+inr(amt)+') added for the first-installment advance adjustments, as in the old collection register');
+  S.fixKept['mrj-adv-rcpt']=rec;S.fixes.push('mrj-adv-rcpt');save();
+  if(rec.length)FIXMSG=(FIXMSG?FIXMSG+' ':'')+rec.length+' advance receipts ('+inr(amt)+') added in the Advance receipts list for the first installments. Please correct their dates and modes there.'}
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */
