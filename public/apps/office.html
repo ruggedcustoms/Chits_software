@@ -6265,6 +6265,146 @@ sr8ylqu7j8 qe6ibww7hx wqd0edmqky xkfgyu8qky`.split('\n').map(l=>l.trim().split('
    log('Ticket'+(done.length>1?'s ':' ')+done.join(', ')+' moved from '+f.name+' ('+mno(f)+') to '+t.name+' ('+mno(t)+'), as chosen in the name check list')});
   S.fixKept=S.fixKept||{};S.fixKept['mrj-name-fix2']=rec;S.fixes.push('mrj-name-fix2');save();
   FIXMSG=(FIXMSG?FIXMSG+' ':'')+rec.tickets.length+' tickets moved to the members you chose in the name check list.'+(skip.length?' NOT moved, please check: '+skip.join(', ')+'.':'')}}
+ /* MRJ Chits: 132 prizes where the bid payment register shows a different tax deducted than the auction has (for example 725, not 700); the tax-only receipts were left out of the receipts import, so the auction takes the tax the old software deducted. Each line: auction id, tax before, tax deducted. Undo data in S.fixKept['mrj-tax-reg']. */
+ {const Q=`zqi9fzaxvp 507 508
+a8i5sh1xvp 700 725
+p7dwpn6xvp 700 725
+f4t70doxvp 700 725
+e5ew9bwxvp 700 725
+gmeh7hpxvp 507 508
+gw95gwcxvp 507 508
+jbkqhfxxvp 700 725
+ib92jmxxvp 507 508
+peuikaaxvp 700 725
+2a880lbxvp 700 725
+cqym0n7xvp 700 725
+oib2f0txvp 507 508
+lbhit3kxvp 507 508
+w2x162sxvp 700 725
+jxbvl97xvp 700 725
+l0rw6pexvq 600 600
+do9z48nxvq 600 600
+j6ezjroxvq 600 600
+q9ah18jxvq 600 600
+it0pitkxvq 600 600
+79vlkhvxvq 600 600
+udkslnrxvq 600 600
+fxy9s47xvq 507 508
+vds3ow7xvq 700 725
+matmbxzxvq 700 725
+mn1pu1oxvq 700 725
+kx631ixxvq 700 725
+pjajh4jxvq 700 725
+z4z8hwexvq 700 725
+1fh7fkpxvq 700 725
+6j2n5zyxvq 507 508
+ttvpxwixvq 700 725
+hespa4nxvq 700 725
+ry8ywowxvq 700 725
+oltt7kaxvq 507 508
+xtj86agxvq 700 725
+nvp41dexvq 700 725
+6s0cqtlxvq 700 525
+71wosc1xvq 507 508
+thl33zsxvq 700 725
+ok80grexvq 700 725
+9zn09vyxvq 507 508
+dh49jz1xvq 600 600
+6lt2syuxvr 1400 1450
+rh0rlprxvr 1400 1450
+9ianugtxvr 1400 1450
+38619rbxvr 1400 1450
+b0h1onqxvr 1400 1450
+shspqm4xvs 1400 1450
+13s0gmwxvs 1400 1450
+h9ie9c4xvs 1400 1450
+k8ee3fgxvs 1400 1450
+gxe0e6pxvs 1400 1450
+tlyoaaoxvt 1400 1450
+wonk1zoxvt 1400 1450
+19jikfsxvt 1400 1450
+2jcehs1xvt 1400 1450
+kic7jr6xvt 1400 1450
+wzv6a3sxvt 1400 1450
+n3db7d8xvt 1400 1450
+44ckeibxvt 1400 1450
+ixcfeepxvt 1400 1450
+0yp7penxvt 1400 1450
+0nn1qbpxvt 2100 2175
+3f9tnuvxvt 2100 2175
+p7fmntyxvt 1522 1523
+8e7qo7uxvt 2100 2175
+j2xjbu0xvt 2100 2175
+cehr89rxvt 1522 1523
+kv58wdwxvt 2700 2700
+5qcer4fxvt 1800 1800
+knbprzaxvt 1800 1800
+zp04qb9xvt 1800 1800
+48vgrmgxvt 1800 1800
+vaunrklxvt 2700 2700
+awl37bmxvt 1800 1800
+a40a9u2xvt 3500 3625
+2zffqi7xvt 3500 3625
+2htwksgxvt 3500 3625
+su8277qxvt 3500 3625
+dc25t3exvt 2537 2538
+lzk5ofzxvt 2537 2538
+0yrusjfxvt 2537 2538
+uqxw424xvt 3500 3625
+gudz45vxvt 3500 3625
+klxst75xvt 3500 3625
+qzvbcozxvt 3500 3625
+3wkhnfcxvt 2537 2538
+4ab7cw7xvt 3500 3625
+0m77l2nxvt 3500 3625
+otr73frxvt 4500 2625
+3envwipxvt 2537 2538
+u7mq2ifxvt 3500 3625
+wosjojzxvt 2537 2538
+p5459h2xvu 3000 3000
+p828ylqxvv 3500 3625
+pd971fuxvv 3500 3625
+4cx3cn4xvv 3500 3625
+l6n9oa7xvv 2537 2538
+hbsbpo4xvv 2537 2538
+hozddzoxvv 3500 3625
+21cbg1exvv 4500 2625
+mv1bngzxvv 3500 3625
+mtqrznexvv 3500 3625
+yrft9q1xvv 3500 3625
+h7y3ehfxvv 9000 5250
+d52fcdrxvv 6000 6800
+jfw9zh2xvv 7000 7250
+qzqshuxxvv 6000 6000
+jb2wk38xvv 6000 6000
+9mgjz3mxvv 9000 9000
+wpbpopqxvw 7000 7250
+ke29v2dxvw 7000 7250
+sm6on4wxvw 7000 7250
+5wpv8ycxvw 7000 7250
+4jvwv1uxvw 7000 7250
+66gs996xvw 7000 7250
+nbshjpnxvw 7000 7250
+eby6600xvw 7000 7250
+myq30myxvw 7000 7250
+ppmsm23xvw 7000 7250
+zv2dozgxvw 7000 7250
+wing498xvw 7000 7250
+oegfvoqxvw 7000 7250
+8qrlyfwxvw 7000 7250
+xlf8ob0xvw 14000 14500
+r365yrfxvw 14000 14500
+rki5rl4xvw 18000 10500
+1ufy1tzxvw 18000 10500
+6qih4c9xvw 14000 14500
+0b9vg1ixvw 14000 14500`.split('\n').map(l=>l.trim().split(' '));
+ if(!S.fixes.includes('mrj-tax-reg')&&Q.some(q=>S.auctions.some(a=>a.id===q[0]))){const rec=[],skip=[];
+  Q.forEach(([id,o,n])=>{const a=S.auctions.find(x=>x.id===id);if(!a)return;const lb=((G(a.gid)||{}).name||'?')+'/'+a.ticket;
+   if(Math.abs(num(a.gst)-(+o))>0.5){if(Math.abs(num(a.gst)-(+n))>0.5)skip.push(lb);return}
+   rec.push([id,a.gst,a.gstPct,a.netPrize,!!a.taxOld]);const t=+n;a.gst=t;a.gstPct=num(a.comm)?t*100/num(a.comm):0;a.netPrize=r2(num(a.prize)-t);a.taxOld=true});
+  BPL=null;if(rec.length)log('Tax on '+rec.length+' prizes changed to the tax the old software deducted (bid payment register)');
+  S.fixKept=S.fixKept||{};S.fixKept['mrj-tax-reg']=rec;S.fixes.push('mrj-tax-reg');save();
+  FIXMSG=(FIXMSG?FIXMSG+' ':'')+'Tax corrected on '+rec.length+' prizes to what the old software deducted.'+(skip.length?' NOT changed, please check: '+skip.join(', ')+'.':'')}}
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */
