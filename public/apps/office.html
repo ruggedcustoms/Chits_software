@@ -6687,6 +6687,24 @@ av411sm60m 2ylu3ar60m 05flq2e60m ltwalxt60m fl7p2gh60m qiiltlb60m on8xedi60m`.sp
   if(rec.length)log(rec.length+' first-installment receipts ('+inr(amt)+') changed to Advance receipt adjustment, as asked by the owner');
   S.fixKept=S.fixKept||{};S.fixKept['mrj-adv-adj']=rec;S.fixes.push('mrj-adv-adj');save();
   if(rec.length)FIXMSG=(FIXMSG?FIXMSG+' ':'')+rec.length+' first-installment receipts ('+inr(amt)+') are now Advance receipt adjustments. Please correct their dates.'}}
+ /* MRJ Chits: the old software applies each auction's dividend from the next month (auction k's dividend reduces installment k+1), as its account copies and
+    58,871 receipts of the collection register show; the groups were created with "In the same month". 94 groups change to "From the next month";
+    MKC-1 and MKC-2 stay "In the same month" (their auction numbers already line up), as the owner said. Old setting kept in S.fixKept['mrj-div-next']. */
+ {const Q=new Set(`dylaj6vj1b h5tvqiuj1b soxi89xj1b s4lpf22j1b qhwgaysj1b owa9l3vj1b 8yxm4z0j1b apli9bvj1b qteyde6j1b 0lg8mtyj1b
+py3v828j1b 8n4xszbj1b spxohstj1b fwhjjf7j1b qkfpk2xj1b rmf6o5rj1b xgib8jlj1b 51mbrqvj1b tzuneetj1b dllhep3j1b
+dt5662lj1b yoiyshfj1b 6012azhj1b tnvc55kj1b 0fv8r8hj1b w00bifqj1b ndw8c04j1b cc60zflj1b 5ddldhlj1b bmzn8a2j1b
+eclpspej1b hck3kmxj1b svmlhubj1b 0fwpzhyj1c htaudwdj1c xnv8pmqj1c d898gw0j1c z0t48ytj1c 6x9lgjbj1c xleoninj1c
+nwzbhryj1c qgzc2k6j1c 0myr28sj1c qa2ysobj1c gpzdh7gj1c dbhe75qj1c 31krm9yj1c deiobrdj1c a1dfwwqj1c ak3370ij1c
+9ujgtnhj1c we2jydrj1c 17ma2o7j1c 7bunlflj1c fq84dvxj1c b0ldfeuj1c j2tvj7tj1c 9oteqv4j1c p4uqkcaj1c mxxkr47j1c
+prw97yjj1c szekp9oj1c 7fu6slrj1c ed2b94dj1c 4qx5x9sj1c 4nrmne4j1c 85qh4w2j1c xgwplswj1c s15zae9j1c t7xncxrj1c
+kzdh9ktj1c ovmg23ij1d tgucod5j1d f9i0xzqj1d l6rkl9pj1d 0gvzkiuj1d nq5lg7xj1d omjt6eoj1d axsrt3mj1d khxwde3j1d
+l7vyc91j1d vfxpn60j1d yln3948j1d qhn0k15j1d h0wug8nj1d diiix5ij1d 91cqjypj1d zykxxv4j1d d279qikj1d dz2hsoej1d
+nfxj5s1j1d uxabtlij1d e4am4xuj1d 1jmrmawj1d`.split(/\s+/));
+ if(!S.fixes.includes('mrj-div-next')&&S.groups.some(g=>Q.has(g.id))){const rec=[];
+  S.groups.forEach(g=>{if(!Q.has(g.id)||g.divMode==='next')return;rec.push([g.id,g.divMode===undefined?null:g.divMode]);g.divMode='next'});
+  if(rec.length)log('"Dividend applies" changed to "From the next month" for '+rec.length+' groups, as in the old software (MKC-1 and MKC-2 stay "In the same month")');
+  S.fixKept=S.fixKept||{};S.fixKept['mrj-div-next']=rec;S.fixes.push('mrj-div-next');save();
+  if(rec.length)FIXMSG=(FIXMSG?FIXMSG+' ':'')+'Dividend now applies from the next month in '+rec.length+' groups, as in the old software.'}}
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */
