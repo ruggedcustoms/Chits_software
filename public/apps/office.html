@@ -6788,6 +6788,14 @@ nfxj5s1j1d uxabtlij1d e4am4xuj1d 1jmrmawj1d`.split(/\s+/));
    if(trec.length)log(trec.length+' bank transfers ('+inr(tamt)+') from Axis Bank to Indian Bank added, as in the old Axis Bank ledger');
    S.fixKept['mrj-axis']={rec:rec,adv:frec,vch:trec};S.fixes.push('mrj-axis');save();
    if(rec.length||frec.length||trec.length||skip.length)FIXMSG=(FIXMSG?FIXMSG+' ':'')+rec.length+' receipts ('+inr(amt)+') moved to Axis Bank, as in the old Axis Bank ledger.'+(frec.length?' '+frec.length+' advance receipts ('+inr(famt)+') given the ledger bank, mode and date.':'')+(trec.length?' '+trec.length+' bank transfers ('+inr(tamt)+') from Axis Bank to Indian Bank added (Vouchers, Bank transfer).':'')+(done?' '+done+' were already there.':'')+(skip.length?' NOT changed (edited by hand or books closed), please check: '+skip.join(', ')+'.':'')}}
+ /* MRJ Chits: the MKP-4/5 first-installment advance of RAJENDRAN SURULI NAIDU (RAJENDRAN.K.S in the old SBI ledger, 27/26 of 23-04-2026, 50,000, Google Pay), imported as Cash,
+    gets the ledger's date, UPI, State Bank of India and transaction no.; only if still as imported; the old values are kept to reverse it. */
+ if(!S.fixes.includes('mrj-adv-ksr')){const sb=(S.bankAccts||[]).find(b=>b.bank==='State Bank of India'&&String(b.acctNo)==='7070'),f=(S.future||[]).find(x=>x.id==='o453xxag60');let kept=null;
+  if(sb&&f&&!f.cancel&&f.mode==='Cash'&&!f.debit){kept=[f.id,f.mode,f.debit,f.date,JSON.stringify(f.chq||null)];f.mode='UPI';f.debit=sb.id;f.date='2026-04-23';f.chq={no:'804790',bank:'Google Pay',date:'2026-04-23',place:''};
+   log('Advance receipt F'+f.no+' ('+inr(f.amount)+', MKP-4/5) given UPI, State Bank of India and date 23-04-2026, as in the old STATE BANK OF INDIA ledger');
+   FIXMSG=(FIXMSG?FIXMSG+' ':'')+'Advance receipt F'+f.no+' (MKP-4/5, '+inr(f.amount)+') now UPI, State Bank of India, dated 23-04-2026, as in the old SBI ledger.'}
+  else if(sb&&f&&!f.cancel&&f.debit!==sb.id)FIXMSG=(FIXMSG?FIXMSG+' ':'')+'Advance receipt F'+f.no+' (MKP-4/5) NOT changed, it was edited by hand. Please check it.';
+  S.fixKept['mrj-adv-ksr']=kept;S.fixes.push('mrj-adv-ksr');save()}
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */
