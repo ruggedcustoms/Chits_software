@@ -5798,16 +5798,18 @@ function applyFY(key,D){if(S.fixes.includes(key))return;const bk=(n,no)=>(S.bank
    const CH=new Set(K.rc.map(x=>x[0]));
    D.DS.split('|').forEach(s=>{const[id,dt,ref,b,od,om]=s.split('~'),r=RX[id];if(!r||(r.dis&&r.chqSt&&r.chqSt.date===dt))return;if(r.dis||(!CH.has(id)&&(r.mode!==om||(r.debit||'')!==od))){skip.push(rcNo(r));return}
     K.ds.push([id,r.debit===undefined?null:r.debit]);if(b&&r.mode!=='Cash')r.debit=B[b].id;r.dis=true;r.chqSt={s:'Dishonoured',date:dt,acct:b?B[b].id:'',charge:0,by:'Owner (data fix, old '+ref+')'};nd++});
-   const FX={};(S.future||[]).forEach(f=>FX[f.id]=f);let nf=0;K.fc=[];(D.FC||'').split('|').filter(Boolean).forEach(s=>{const[id,m,b,om,od]=s.split('~'),f=FX[id];if(!f)return;if((!m||f.mode===m)&&f.debit===B[b].id)return;
-    if(f.mode!==om||(f.debit||'')!==od){skip.push(f.no||id);return}K.fc.push([id,f.mode,f.debit===undefined?null:f.debit]);if(m)f.mode=m;f.debit=B[b].id;nf++});
+   const FX={};(S.future||[]).forEach(f=>FX[f.id]=f);let nf=0;K.fc=[];(D.FC||'').split('|').filter(Boolean).forEach(s=>{const[id,m,b,om,od,dt,odt,cn,cb,ref]=s.split('~'),f=FX[id];if(!f)return;if((!m||f.mode===m)&&(!b||f.debit===B[b].id)&&(!dt||f.date===dt))return;
+    if(f.mode!==om||(f.debit||'')!==od||(odt&&f.date!==odt)||(dt&&(lockMsg(dt)||lockMsg(f.date)))){skip.push(f.no||id);return}
+    K.fc.push([id,f.mode,f.debit===undefined?null:f.debit,f.date,JSON.stringify(f.chq===undefined?null:f.chq),f.note===undefined?null:f.note]);if(m)f.mode=m;if(b)f.debit=B[b].id;
+    if(dt){f.date=dt;f.note=(f.note?f.note+'; ':'')+'date from old Day Book '+ref+(b?'':' (day total of advance cash)')}if(cn)f.chq={no:cn,bank:cb,date:f.date,place:''};nf++});
    const KK={d:'bankdep',p:'bankpay',c:'cashpay',r:'cashrc',j:'vouch',t:'banktr'},PF={bankdep:'BD',bankpay:'BP',cashpay:'CP',cashrc:'CR',vouch:'JV',banktr:'BT'},have=new Set(S.vouchers.map(v=>v.ref)),N=D.N.split('^'),cnt={};let done=0;
    D.V.split('|').forEach(s=>{const[d6,ref,t,l,ni]=s.split('~'),dt='20'+d6.slice(0,2)+'-'+d6.slice(2,4)+'-'+d6.slice(4,6),kind=KK[t[0]];if(have.has(ref)){done++;return}if(lockMsg(dt)){skip.push(ref);return}
     const lines=l.split(',').map(x=>{const[a,v]=x.split('='),n=num(v);return{a:ac(a),dr:n>0?n:0,cr:n<0?-n:0}});
     const v=kind==='vouch'?mkJV(dt,lines,N[+ni]+' (old voucher '+ref+')',{ref,party:''}):mkVch(kind,dt,lines,N[+ni]+' (old voucher '+ref+')',Object.assign({party:'',ref},kind==='bankpay'?{mode:t[1]==='D'?'Debited by bank':'Others',chqDate:''}:{}));K.v.push(v.id);cnt[kind]=(cnt[kind]||0)+1});
-   msg.push(nr+' receipts moved to the bank or adjustment shown in the old Day Book',nf+' advance receipts moved to their bank',nd+' bounced cheques marked Dishonoured',Object.entries(cnt).map(([k,n])=>n+' '+VK[k].t.toLowerCase()).join(', ')+' added');
+   msg.push(nr+' receipts moved to the bank or adjustment shown in the old Day Book',nf+' advance receipts moved to their bank or to the day the old Day Book shows the money',nd+' bounced cheques marked Dishonoured',Object.entries(cnt).map(([k,n])=>n+' '+VK[k].t.toLowerCase()).join(', ')+' added');
    log('Old software year '+D.fy+': '+msg.join('; ')+(K.acc.length?'; '+K.acc.length+' accounts added':''));const O=S.fixKept[key];if(O&&O.v){['acc','rc','ds','v','fc'].forEach(x=>O[x]=(O[x]||[]).concat(K[x]||[]))}else S.fixKept[key]=K;S.fixes.push(key);save();
    FIXMSG=(FIXMSG?FIXMSG+' ':'')+'Old software year '+D.fy+' entered: '+msg.join('; ')+'.'+(done?' '+done+' vouchers were already there.':'')+(skip.length?' NOT changed (edited by hand or books closed), please check: '+skip.slice(0,30).join(', ')+(skip.length>30?' and '+(skip.length-30)+' more':'')+'.':'')}}
-const MRJ_FY=['mrj-fy15'];
+const MRJ_FY=['mrj-fy15','mrj-fy16'];
 /* the old-software data of each year is in its own file (apps/fix), loaded only for the company that needs it and only until it is applied */
 const fixFiles=()=>(S&&S.bankAccts||[]).some(b=>b.bank==='Axis Bank'&&String(b.acctNo)==='913020056158136')?MRJ_FY.filter(k=>!(S.fixes||[]).includes(k)&&!(window.FIXDATA&&FIXDATA[k])):[];
 async function loadFixFiles(){for(const k of fixFiles())await new Promise(ok=>{const s=document.createElement('script');s.src='fix/'+k+'.js?v=1';s.onload=ok;s.onerror=()=>{console.warn('Fix data not loaded: '+k);ok()};document.head.appendChild(s)})}
