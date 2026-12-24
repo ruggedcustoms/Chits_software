@@ -220,7 +220,7 @@ const isAdjMode=m=>RADJ.includes(m)||m==='Advance receipt adjustment'||m==='Futu
 /* as in the old software: money taken before enrolment (Advance receipts, page 'future', S.future) is held in ADVANCE SUBSCRIPTION COLLECTION and adjusted out of it;
    installments paid ahead by enrolled tickets (Future receipts, page 'advance', r.advance) are held in Future Subscription amount */
 const advAc=()=>acNeed('ADVANCE SUBSCRIPTION COLLECTION')||'ac2006';
-const adjAcct=m=>m==='B.P.Adj.'?'ac2002':m==='Bid Adv.'?'ac1005':m==='Agent Commission'?'ac3006':m==='Advance receipt adjustment'||m==='Future receipt adjustment'||m==='Adv.Rct.Adj'?advAc():'ac2006';
+const adjAcct=m=>m==='B.P.Adj.'?'ac2002':m==='Daily Adj.'?(acNeed('DAILY COLLECTION')||'ac2006'):m==='Bid Adv.'?'ac1005':m==='Agent Commission'?'ac3006':m==='Advance receipt adjustment'||m==='Future receipt adjustment'||m==='Adv.Rct.Adj'?advAc():'ac2006';
 /* compact storage: LZW over UTF-16 code units, packed 15 bits per character (code units 32..32799, never surrogates) */
 const lzPack=s=>{const root=new Map,out=[];let next=3,acc=0,nb=0,prev=null;
  const put=(v,n)=>{for(let i=0;i<n;i++){acc=(acc<<1)|((v>>i)&1);if(++nb===15){out.push(acc+32);acc=0;nb=0}}},W=()=>Math.max(2,(next-1).toString(2).length);
@@ -5779,6 +5779,38 @@ function bmuUndo(){const u=ut().bu;askConfirm('Undo the last bulk update? Anythi
 
 /* one-time corrections asked for by the company, for a single wrong entry. Each runs once (S.fixes) and only when the data matches exactly. */
 let FIXMSG='';
+ /* MRJ Chits, one financial year from the old software (Day Book and Trial Balances): the books start on 01-04-2015 with the old Trial Balance as on 31-03-2015 as opening balances
+    (new accounts added as needed); receipts the Day Book shows paid into Axis Bank or SBI move there; bounced cheques (DIS) are marked Dishonoured; the year's bank deposits, transfers,
+    bank and cash payments, daily collections, cancellations, SRD refunds and journals are entered with the old voucher no. as Ref; staff and member names left out.
+    Hand-edited receipts and ones already there are left; old values and new ids are kept to reverse it. */
+function applyFY(key,D){if(S.fixes.includes(key))return;const bk=(n,no)=>(S.bankAccts||[]).find(b=>b.bank===n&&String(b.acctNo)===no),B={I:bk('Indian Bank','702766965'),S:bk('State Bank of India','7070'),X:bk('Axis Bank','913020056158136')};
+  if(B.I&&B.S&&B.X){S.vouchers=S.vouchers||[];S.seq.vch=S.seq.vch||{};const K={acc:[],open:[],rc:[],ds:[],v:[],ren:null,bank:{}},msg=[],skip=[];
+   const nid=(g,c)=>{while(S.accts.some(x=>x.id==='oc'+c||x.code===String(c))||ACODES().has(String(c)))c++;return c},base={Assets:1115,Liabilities:2108,Income:3101,Expenses:4122};
+   D.NEW.split('^').forEach(s=>{const[n,g,sub,og]=s.split('|');if(acByName(n))return;const c=nid(g,base[g]),a={id:'oc'+c,code:String(c),name:n,group:g,sub,og:og||undefined,opening:0,drcr:g==='Assets'||g==='Expenses'?'Dr':'Cr',date:'',active:true,note:'From old software',sys:false};S.accts.push(a);K.acc.push(a.id)});
+   let sus=acByName('Suspense A/c');if(!sus){const c=nid('Assets',1114);sus={id:'oc'+c,code:String(c),name:'Suspense A/c',group:'Assets',sub:'Suspense',og:'Current Assets',opening:0,drcr:'Dr',date:'',active:true,note:'From old software',sys:false};S.accts.push(sus);K.acc.push(sus.id)}
+   const ac=x=>x==='SUS'?sus.id:x.indexOf('bk')===0?'bk:'+B[x[2]==='I'?'I':x[2]==='X'?'X':'S'].id:x.indexOf('N:')===0?acByName(x.slice(2)).id:x;
+   const lo=S.accts.find(a=>a.id==='ac2012');if(lo&&lo.name!=='LIABILITY ON OWN CHIT'){K.ren=lo.name;lo.name='LIABILITY ON OWN CHIT'}
+   if(D.OP){D.OP.split(',').forEach(s=>{const[x,v]=s.split('='),n=num(v);if(x.indexOf('bk')===0){const b=B[x[2]==='I'?'I':x[2]==='X'?'X':'S'];K.bank[b.id]=b.opening;b.opening=n;return}
+     const a=S.accts.find(y=>y.id===ac(x));if(!a)return;K.open.push([a.id,a.opening,a.drcr,a.date]);a.opening=Math.abs(n);a.drcr=n>=0?'Dr':'Cr';a.date=D.opDate});msg.push('opening balances of 31-03-2015 set')}
+   const RX={};S.receipts.forEach(r=>RX[r.id]=r);let nr=0,nd=0;
+   D.RC.split('|').forEach(s=>{const[id,m,b,cn,cb,om,od]=s.split('~'),r=RX[id];if(!r)return;if((!m||r.mode===m)&&(!b||r.debit===B[b].id)&&(m||b))return;if(r.mode!==om||(r.debit||'')!==od){skip.push(rcNo(r));return}
+    K.rc.push([id,r.mode,r.debit===undefined?null:r.debit,JSON.stringify(r.chq===undefined?null:r.chq)]);if(m)r.mode=m;if(b)r.debit=B[b].id;else if(isAdjMode(r.mode))r.debit='';if(cn)r.chq={no:cn,bank:cb,date:r.date,place:''};nr++});
+   const CH=new Set(K.rc.map(x=>x[0]));
+   D.DS.split('|').forEach(s=>{const[id,dt,ref,b,od,om]=s.split('~'),r=RX[id];if(!r||(r.dis&&r.chqSt&&r.chqSt.date===dt))return;if(r.dis||(!CH.has(id)&&(r.mode!==om||(r.debit||'')!==od))){skip.push(rcNo(r));return}
+    K.ds.push([id,r.debit===undefined?null:r.debit]);if(b&&r.mode!=='Cash')r.debit=B[b].id;r.dis=true;r.chqSt={s:'Dishonoured',date:dt,acct:b?B[b].id:'',charge:0,by:'Owner (data fix, old '+ref+')'};nd++});
+   const FX={};(S.future||[]).forEach(f=>FX[f.id]=f);let nf=0;K.fc=[];(D.FC||'').split('|').filter(Boolean).forEach(s=>{const[id,m,b,om,od]=s.split('~'),f=FX[id];if(!f)return;if((!m||f.mode===m)&&f.debit===B[b].id)return;
+    if(f.mode!==om||(f.debit||'')!==od){skip.push(f.no||id);return}K.fc.push([id,f.mode,f.debit===undefined?null:f.debit]);if(m)f.mode=m;f.debit=B[b].id;nf++});
+   const KK={d:'bankdep',p:'bankpay',c:'cashpay',r:'cashrc',j:'vouch',t:'banktr'},PF={bankdep:'BD',bankpay:'BP',cashpay:'CP',cashrc:'CR',vouch:'JV',banktr:'BT'},have=new Set(S.vouchers.map(v=>v.ref)),N=D.N.split('^'),cnt={};let done=0;
+   D.V.split('|').forEach(s=>{const[d6,ref,t,l,ni]=s.split('~'),dt='20'+d6.slice(0,2)+'-'+d6.slice(2,4)+'-'+d6.slice(4,6),kind=KK[t[0]];if(have.has(ref)){done++;return}if(lockMsg(dt)){skip.push(ref);return}
+    const lines=l.split(',').map(x=>{const[a,v]=x.split('='),n=num(v);return{a:ac(a),dr:n>0?n:0,cr:n<0?-n:0}});
+    const v=kind==='vouch'?mkJV(dt,lines,N[+ni]+' (old voucher '+ref+')',{ref,party:''}):mkVch(kind,dt,lines,N[+ni]+' (old voucher '+ref+')',Object.assign({party:'',ref},kind==='bankpay'?{mode:t[1]==='D'?'Debited by bank':'Others',chqDate:''}:{}));K.v.push(v.id);cnt[kind]=(cnt[kind]||0)+1});
+   msg.push(nr+' receipts moved to the bank or adjustment shown in the old Day Book',nf+' advance receipts moved to their bank',nd+' bounced cheques marked Dishonoured',Object.entries(cnt).map(([k,n])=>n+' '+VK[k].t.toLowerCase()).join(', ')+' added');
+   log('Old software year '+D.fy+': '+msg.join('; ')+(K.acc.length?'; '+K.acc.length+' accounts added':''));const O=S.fixKept[key];if(O&&O.v){['acc','rc','ds','v','fc'].forEach(x=>O[x]=(O[x]||[]).concat(K[x]||[]))}else S.fixKept[key]=K;S.fixes.push(key);save();
+   FIXMSG=(FIXMSG?FIXMSG+' ':'')+'Old software year '+D.fy+' entered: '+msg.join('; ')+'.'+(done?' '+done+' vouchers were already there.':'')+(skip.length?' NOT changed (edited by hand or books closed), please check: '+skip.slice(0,30).join(', ')+(skip.length>30?' and '+(skip.length-30)+' more':'')+'.':'')}}
+const MRJ_FY=['mrj-fy15'];
+/* the old-software data of each year is in its own file (apps/fix), loaded only for the company that needs it and only until it is applied */
+const fixFiles=()=>(S&&S.bankAccts||[]).some(b=>b.bank==='Axis Bank'&&String(b.acctNo)==='913020056158136')?MRJ_FY.filter(k=>!(S.fixes||[]).includes(k)&&!(window.FIXDATA&&FIXDATA[k])):[];
+async function loadFixFiles(){for(const k of fixFiles())await new Promise(ok=>{const s=document.createElement('script');s.src='fix/'+k+'.js?v=1';s.onload=ok;s.onerror=()=>{console.warn('Fix data not loaded: '+k);ok()};document.head.appendChild(s)})}
 function dataFixes(){S.fixes=S.fixes||[];const nm=x=>low(x).replace(/\s+/g,'');
  if(!S.fixes.includes('jp6-33-deepashri')){const g=S.groups.find(x=>nm(x.name)==='jp-6'),e=g&&enrollOf(g.id,33),to=S.persons.filter(p=>nm(p.name)==='deepashri.p.s'),fr=e&&P(e.pid);
   if(e&&to.length===1&&e.pid===to[0].id)S.fixes.push('jp6-33-deepashri');
@@ -6831,6 +6863,7 @@ nfxj5s1j1d uxabtlij1d e4am4xuj1d 1jmrmawj1d`.split(/\s+/));
    if(rec.length)log(tx+' added from the old software Day Book'+(made?'; Suspense A/c added':''));
    S.fixKept['mrj-db']={v:rec,acct:made};S.fixes.push('mrj-db');save();
    if(rec.length||skip.length)FIXMSG=(FIXMSG?FIXMSG+' ':'')+tx+' added from the old Day Book (Vouchers).'+(done?' '+done+' were already there.':'')+(skip.length?' NOT added, books closed: '+skip.join(', ')+'.':'')}}
+ if(window.FIXDATA)MRJ_FY.forEach(k=>{if(FIXDATA[k])applyFY(k,FIXDATA[k])});
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */

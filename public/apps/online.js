@@ -844,6 +844,7 @@
     } finally { showBusy(false); }
     // The same steps the browser version takes when it opens, then any one-time corrections.
     initS(null);
+    try { await loadFixFiles(); } catch (e) { console.warn('Fix data not loaded', e); }
     dataFixes();
     if (FIXMSG) { flash = { t: FIXMSG, k: '' }; FIXMSG = ''; }
     shChip(SH.canEdit ? '' : 'view');
