@@ -5809,7 +5809,32 @@ function applyFY(key,D){if(S.fixes.includes(key))return;const bk=(n,no)=>(S.bank
    msg.push(nr+' receipts moved to the bank or adjustment shown in the old Day Book',nf+' advance receipts moved to their bank or to the day the old Day Book shows the money',nd+' bounced cheques marked Dishonoured',Object.entries(cnt).map(([k,n])=>n+' '+VK[k].t.toLowerCase()).join(', ')+' added');
    log('Old software year '+D.fy+': '+msg.join('; ')+(K.acc.length?'; '+K.acc.length+' accounts added':''));const O=S.fixKept[key];if(O&&O.v){['acc','rc','ds','v','fc'].forEach(x=>O[x]=(O[x]||[]).concat(K[x]||[]))}else S.fixKept[key]=K;S.fixes.push(key);save();
    FIXMSG=(FIXMSG?FIXMSG+' ':'')+'Old software year '+D.fy+' entered: '+msg.join('; ')+'.'+(done?' '+done+' vouchers were already there.':'')+(skip.length?' NOT changed (edited by hand or books closed), please check: '+skip.slice(0,30).join(', ')+(skip.length>30?' and '+(skip.length-30)+' more':'')+'.':'')}}
-const MRJ_FY=['mrj-fy15','mrj-fy16'];
+/* MRJ Chits, advance receipts of 2015-16 and 2016-17 from the old software's advance register and Advance Subscription ledgers: every advance becomes its own advance receipt
+    on the day and in the mode (cash, or cheque / NEFT into its bank) the old books show the money, adjusted to the first installment(s) it paid; the old day-total vouchers of that
+    money go; the MHP-11 / ME-10 advances adjusted on 19-06-2015 were received before these books start (the old ledger opens at nil), so they move to before 01-04-2015.
+    Nothing is changed unless every entry still matches; old values are kept to reverse it. */
+function applyAdv(key,D){if(S.fixes.includes(key)||!S.fixes.includes('mrj-fy15')||!S.fixes.includes('mrj-fy16'))return;const bk=(n,no)=>(S.bankAccts||[]).find(b=>b.bank===n&&String(b.acctNo)===no),B={I:bk('Indian Bank','702766965'),S:bk('State Bank of India','7070'),X:bk('Axis Bank','913020056158136')};if(!B.I||!B.S||!B.X)return;
+  const RX={},FX={};S.receipts.forEach(r=>RX[r.id]=r);(S.future||[]).forEach(f=>FX[f.id]=f);const cp=x=>JSON.parse(JSON.stringify(x)),skip=[],sp=x=>(x||'').split('|').filter(Boolean).map(s=>s.split('~'));
+  const PRE=sp(D.PRE),AD=sp(D.AD),DV=sp(D.DV);if(lockMsg(D.preDate))skip.push(D.preDate);
+  PRE.forEach(([id,od,om,ob])=>{const f=FX[id];if(!f||f.cancel||f.date!==od||f.mode!==om||(f.debit||'')!==ob||lockMsg(od))skip.push(f?'F'+f.no:id)});
+  AD.forEach(([no,dt,m,b,cn,cb,a,rids,use,del,og])=>{const rs=rids.split(',').map(id=>RX[id]),exp=[use].concat(del?del.split(','):[]).filter(Boolean),ex=[...new Set(rs.flatMap(r=>r?(S.future||[]).filter(f=>!f.cancel&&(f.adj||[]).some(x=>x.rid===r.id)).map(f=>f.id):[]))];
+   if(rs.some(r=>!r||r.cancel||r.mode!=='Advance receipt adjustment')||Math.abs(rs.reduce((t,r)=>t+num(r.amount),0)-num(a))>0.004||ex.length!==exp.length||ex.some(id=>!exp.includes(id))||(b&&!B[b])
+    ||(use&&og!==[FX[use].date,FX[use].mode,FX[use].debit||''].join('^'))||lockMsg(dt)||ex.some(id=>lockMsg(FX[id].date)))skip.push(no)});
+  DV.forEach(([id,ref,dt])=>{const v=(S.vouchers||[]).find(x=>x.id===id);if(!v||v.ref!==ref||v.date!==dt||lockMsg(dt))skip.push(ref)});
+  if(skip.length){FIXMSG=(FIXMSG?FIXMSG+' ':'')+'Old advance receipts 2015-16 and 2016-17 NOT entered: some entries were changed by hand or the books are closed, please check: '+skip.slice(0,30).join(', ')+(skip.length>30?' and '+(skip.length-30)+' more':'')+'.';return}
+  const K={fe:[],nf:[],df:[],rc:[],dv:[]};let amt=0;
+  PRE.forEach(([id])=>{const f=FX[id];K.fe.push(cp(f));Object.assign(f,{date:D.preDate,mode:'Cash',debit:'',chq:{no:'',bank:'',date:'',place:''},note:(f.note?f.note+'; ':'')+'received before 01-04-2015, before these books (the old Advance Subscription ledger of 2015-16 opens at nil)'})});
+  AD.forEach(([no,dt,m,b,cn,cb,a,rids,use,del])=>{const rs=rids.split(',').map(id=>RX[id]);let f;
+   if(use){f=FX[use];K.fe.push(cp(f))}else{S.seq.f=(S.seq.f||0)+1;f={id:uid(),no:S.seq.f,date:dt,mode:m,debit:'',pid:rs[0].pid,agent:'',tr:'',amount:0,bankCharge:0,otherCharge:0,note:'',chq:{no:'',bank:'',date:'',place:''},adj:[],cancel:false};S.future.push(f);K.nf.push(f.id)}
+   (del?del.split(','):[]).forEach(id=>{const x=FX[id];K.df.push(cp(x));S.future=S.future.filter(y=>y!==x)});
+   Object.assign(f,{date:dt,mode:m,debit:b?B[b].id:'',pid:rs[0].pid,amount:num(a),bankCharge:0,otherCharge:0,chq:cn?{no:cn,bank:cb,date:dt,place:''}:{no:'',bank:'',date:'',place:''},
+    note:'Old advance receipt '+no+' (old advance register and Advance Subscription ledger)',adj:rs.map(r=>({rid:r.id,amt:num(r.amount),date:r.date,gid:r.gid,t:r.ticket}))});
+   rs.forEach(r=>{K.rc.push([r.id,r.tr===undefined?null:r.tr,r.fut===undefined?null:r.fut,r.reason===undefined?null:r.reason]);const was=(r.reason||'').replace(/^Adjusted from advance receipt F\d+( dated [\d-]+)?(; )?/,'');
+    r.fut=f.id;r.tr='F'+f.no;r.reason='Adjusted from advance receipt F'+f.no+' dated '+dmy(f.date)+(was?'; '+was:'')});amt+=num(a)});
+  DV.forEach(([id])=>{const v=S.vouchers.find(x=>x.id===id);K.dv.push(cp(v));S.vouchers=S.vouchers.filter(x=>x!==v)});
+  const tx=AD.length+' old advance receipts ('+inr(amt)+') entered as advance receipts on the day the old books show the money, each adjusted to the first installment it paid; '+DV.length+' day-total vouchers of that money removed; '+PRE.length+' MHP-11 / ME-10 advance receipts moved to before 01-04-2015 (received before these books start)';
+  log('Old software advances 2015-16 and 2016-17: '+tx);S.fixKept[key]=K;S.fixes.push(key);save();FIXMSG=(FIXMSG?FIXMSG+' ':'')+tx+'.'}
+const MRJ_FY=['mrj-fy15','mrj-fy16','mrj-adv'];
 /* the old-software data of each year is in its own file (apps/fix), loaded only for the company that needs it and only until it is applied */
 const fixFiles=()=>(S&&S.bankAccts||[]).some(b=>b.bank==='Axis Bank'&&String(b.acctNo)==='913020056158136')?MRJ_FY.filter(k=>!(S.fixes||[]).includes(k)&&!(window.FIXDATA&&FIXDATA[k])):[];
 async function loadFixFiles(){for(const k of fixFiles())await new Promise(ok=>{const s=document.createElement('script');s.src='fix/'+k+'.js?v=1';s.onload=ok;s.onerror=()=>{console.warn('Fix data not loaded: '+k);ok()};document.head.appendChild(s)})}
@@ -6865,7 +6890,7 @@ nfxj5s1j1d uxabtlij1d e4am4xuj1d 1jmrmawj1d`.split(/\s+/));
    if(rec.length)log(tx+' added from the old software Day Book'+(made?'; Suspense A/c added':''));
    S.fixKept['mrj-db']={v:rec,acct:made};S.fixes.push('mrj-db');save();
    if(rec.length||skip.length)FIXMSG=(FIXMSG?FIXMSG+' ':'')+tx+' added from the old Day Book (Vouchers).'+(done?' '+done+' were already there.':'')+(skip.length?' NOT added, books closed: '+skip.join(', ')+'.':'')}}
- if(window.FIXDATA)MRJ_FY.forEach(k=>{if(FIXDATA[k])applyFY(k,FIXDATA[k])});
+ if(window.FIXDATA)MRJ_FY.forEach(k=>{if(FIXDATA[k])(k==='mrj-adv'?applyAdv:applyFY)(k,FIXDATA[k])});
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */
