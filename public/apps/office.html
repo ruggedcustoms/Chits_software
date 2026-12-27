@@ -810,6 +810,9 @@ const VK={
 const vcKind=v=>{if(v.kind)return v.kind;const ids=v.lines.map(l=>l.a);const bank=ids.some(i=>String(i).indexOf('bk:')===0||i===A.bank),cash=ids.includes(A.cash);
  return v.type==='Journal'?'vouch':v.type==='Contra'?(cash&&bank?'bankdep':'banktr'):v.type==='Receipt'?(bank?'bankdep':'cashrc'):(bank?'bankpay':'cashpay')};
 const vcName=v=>(VK[vcKind(v)]||{}).t||v.type;
+/* voucher numbers restart every financial year, as in the old software: CP-27/1 is the first cash payment of 2026-27 (the same year number as receipts, 27/1).
+   v.n stays the internal running number. Vouchers made before this keep their numbers, and the year's new ones follow on from them. */
+const vcFyNo=(kind,date)=>{const c=VK[kind]||VK.vouch,fy=fyYY(date);let m=0,old=0;(S.vouchers||[]).forEach(v=>{if(fyYY(v.date)!==fy||(v.kind||vcKind(v))!==kind)return;if(v.fyN)m=Math.max(m,v.fyN);else old++});const k=Math.max(m,old)+1;return{no:c.pre+'-'+fy+'/'+k,fyN:k}};
 const bankOpts=sel=>S.bankAccts.map(b=>`<option value="bk:${b.id}" ${sel==='bk:'+b.id?'selected':''}>${esc(bLabel(b))}</option>`).join('');
 /* Bank payments may also debit CASH: money drawn from the bank into cash in hand */
 const bpAcOpts=(ds,sel)=>acOptsG(ds,sel).replace('<option value=""></option>','<option value=""></option><option value="'+A.cash+'" '+(sel===A.cash?'selected':'')+'>CASH (cash withdrawn from the bank)</option>');
@@ -877,8 +880,8 @@ function vcSave(k,pr){const c=VK[k],dt=$('vc_dt').value,nar=$('vc_n').value.trim
   else if(k==='bankdep'){const b=v_('vc_b');if(!b)return err('Choose the bank account.');if(F.bdS==='a'){if(!o)return err('Choose the credit account.');lines=[{a:b,dr:amt,cr:0},{a:o,dr:0,cr:amt}]}else lines=[{a:b,dr:amt,cr:0},{a:A.cash,dr:0,cr:amt}]}
   else if(k==='bankpay'){const b=v_('vc_b');if(!b)return err('Choose the bank account.');if(!o)return err('Choose the debit account.');lines=[{a:o,dr:amt,cr:0},{a:b,dr:0,cr:amt}];extra.mode=v_('vc_mode');extra.chqDate=extra.mode==='Debited by bank'?'':v_('vc_cd');if(extra.mode==='Debited by bank')extra.party=''}
   else if(k==='banktr'){const b=v_('vc_b'),b2=v_('vc_b2');if(!b||!b2)return err('Choose both bank accounts.');if(b===b2)return err('Choose two different bank accounts.');lines=[{a:b2,dr:amt,cr:0},{a:b,dr:0,cr:amt}]}}
- S.seq.vch=S.seq.vch||{};const n=S.seq.vch[k]=(S.seq.vch[k]||0)+1;S.vouchers=S.vouchers||[];const id=uid(),no=c.pre+' '+n;
- S.vouchers.push(Object.assign({id,n,no,kind:k,type:c.type,date:dt,lines,narr:nar},extra));log(c.t+' '+no+': '+inr(lines.reduce((s,l)=>s+num(l.dr),0)));save();
+ S.seq.vch=S.seq.vch||{};const n=S.seq.vch[k]=(S.seq.vch[k]||0)+1;S.vouchers=S.vouchers||[];const id=uid(),FN=vcFyNo(k,dt),no=FN.no;
+ S.vouchers.push(Object.assign({id,n,no,fyN:FN.fyN,kind:k,type:c.type,date:dt,lines,narr:nar},extra));log(c.t+' '+no+': '+inr(lines.reduce((s,l)=>s+num(l.dr),0)));save();
  if(pr){goVc(id);return}
  const cb=acLedger(A.cash,'',today()).close,pb=acLedger(A.petty,'',today()).close;note(c.t+' '+no+' saved.'+((k==='cashpay'||k==='petty')&&(cb<-0.005||pb<-0.005)?' Cash is now below zero. Check the opening balance in Accounts.':''))}/* bulk entry for the accounts pages */
 const vbCols=k=>k==='banktr'?[['d','Date','date'],['b2','To bank','bank'],['amt','Amount (₹)','num'],['ref','Cheque / UTR no.','text'],['n','Narration','text']]
@@ -926,8 +929,8 @@ function vcBulkSave(k){const c=VK[k],cs=vbCols(k),n=F.vbN||10,def=($('vc_dt')||{
  if(!out.length)return err('Fill at least one row.');
  {const lk=out.map(o=>lockMsg(o.date)).find(Boolean);if(lk)return err(lk)}
  S.seq.vch=S.seq.vch||{};S.vouchers=S.vouchers||[];let tot=0;const first=(S.seq.vch[k]||0)+1;
- out.forEach(o=>{const nn=S.seq.vch[k]=(S.seq.vch[k]||0)+1;tot+=o.lines.reduce((s,l)=>s+num(l.dr),0);S.vouchers.push(Object.assign({id:uid(),n:nn,no:c.pre+' '+nn,kind:k,type:c.type,date:o.date,lines:o.lines,narr:o.narr},o.extra))});
- log(c.t+' bulk entry: '+out.length+' vouchers, '+inr(tot));F.vbN=10;save();note(out.length+' entr'+(out.length>1?'ies':'y')+' saved ('+c.pre+' '+first+' to '+c.pre+' '+(first+out.length-1)+'), total '+inr(tot)+'.')}
+ const nos=[];out.forEach(o=>{const nn=S.seq.vch[k]=(S.seq.vch[k]||0)+1,FN=vcFyNo(k,o.date);nos.push(FN.no);tot+=o.lines.reduce((s,l)=>s+num(l.dr),0);S.vouchers.push(Object.assign({id:uid(),n:nn,...FN,kind:k,type:c.type,date:o.date,lines:o.lines,narr:o.narr},o.extra))});
+ log(c.t+' bulk entry: '+out.length+' vouchers, '+inr(tot));F.vbN=10;save();note(out.length+' entr'+(out.length>1?'ies':'y')+' saved ('+nos[0]+(nos.length>1?' to '+nos[nos.length-1]:'')+'), total '+inr(tot)+'.')}
 
 /* edit any account voucher (cash, bank, petty, journal) in place; the voucher number stays */
 function vcEdit(id){const v=(S.vouchers||[]).find(x=>x.id===id);if(!v)return;const lm=v.ye?'This is the year-end transfer. Reopen the year in Utilities, Year closing to change it.':lockMsg(v.date);if(lm)return note(lm,'bad');edY();F.vcEdit=id;render()}
@@ -3191,8 +3194,8 @@ function scCalc(rows,bounced){rows=rows.slice().sort((a,b)=>a.date.localeCompare
 const acByName=n=>acAll().find(a=>String(a.name).toLowerCase()===String(n).toLowerCase());
 const acNeed=n=>{const a=acByName(n);return a?a.id:null};
 const ddays=(a,b)=>Math.max(0,Math.round((new Date(b)-new Date(a))/864e5));
-function mkVch(kind,date,lines,narr,extra){const c=VK[kind];S.seq.vch=S.seq.vch||{};S.vouchers=S.vouchers||[];const n=S.seq.vch[kind]=(S.seq.vch[kind]||0)+1,v=Object.assign({id:uid(),n,no:c.pre+' '+n,kind,type:c.type,date,lines:lines.map(l=>({a:l.a,dr:r2(l.dr||0),cr:r2(l.cr||0)})),narr:narr||''},extra||{});S.vouchers.push(v);return v}
-function mkJV(date,lines,narr,extra){S.seq.vch=S.seq.vch||{};S.vouchers=S.vouchers||[];const c=VK.vouch,n=S.seq.vch.vouch=(S.seq.vch.vouch||0)+1,v=Object.assign({id:uid(),n,no:c.pre+' '+n,kind:'vouch',type:c.type,date,lines:lines.map(l=>({a:l.a,dr:r2(l.dr||0),cr:r2(l.cr||0)})),narr:narr||''},extra||{});S.vouchers.push(v);return v}
+function mkVch(kind,date,lines,narr,extra){const c=VK[kind];S.seq.vch=S.seq.vch||{};S.vouchers=S.vouchers||[];const n=S.seq.vch[kind]=(S.seq.vch[kind]||0)+1,v=Object.assign({id:uid(),n,...vcFyNo(kind,date),kind,type:c.type,date,lines:lines.map(l=>({a:l.a,dr:r2(l.dr||0),cr:r2(l.cr||0)})),narr:narr||''},extra||{});S.vouchers.push(v);return v}
+function mkJV(date,lines,narr,extra){S.seq.vch=S.seq.vch||{};S.vouchers=S.vouchers||[];const c=VK.vouch,n=S.seq.vch.vouch=(S.seq.vch.vouch||0)+1,v=Object.assign({id:uid(),n,...vcFyNo('vouch',date),kind:'vouch',type:c.type,date,lines:lines.map(l=>({a:l.a,dr:r2(l.dr||0),cr:r2(l.cr||0)})),narr:narr||''},extra||{});S.vouchers.push(v);return v}
 const payOpts=sel=>`<option value="${A.cash}" ${sel===A.cash?'selected':''}>Cash in hand</option>`+bankOpts(sel);
 const ticketOpts=sel=>S.groups.map(g=>{const es=enrollsOf(g.id).filter(e=>e.pid!=='CO');return es.length?`<optgroup label="${esc(g.name)}">${es.map(e=>`<option value="${g.id}|${e.ticket}" ${sel===g.id+'|'+e.ticket?'selected':''}>${esc(g.name+' / '+e.ticket+'  '+pnj(e))}</option>`).join('')}</optgroup>`:''}).join('');
 const ge_=(id)=>($(id)||{}).value||'';
@@ -4138,7 +4141,7 @@ function imEngine(){
    const tx=low(f.o.type),type=/rec/.test(tx)?'Receipt':/pay/.test(tx)?'Payment':/contra|trans/.test(tx)?'Contra':'Journal';
    if(f.o.type&&!/rec|pay|contra|trans|jour/.test(tx))w.push('Voucher type "'+f.o.type+'" not understood, treated as Journal');
    const kind=vcKind({type,lines}),c=VK[kind];S.seq.vch=S.seq.vch||{};const n=S.seq.vch[kind]=(S.seq.vch[kind]||0)+1;S.vouchers=S.vouchers||[];
-   S.vouchers.push({id:uid(),n,no:c.pre+' '+n,kind,type:c.type,date,lines,narr:rs.map(r=>r.o.narr).find(Boolean)||'',party:rs.map(r=>r.o.party).find(Boolean)||'',ref:rs.map(r=>r.o.ref).find(Boolean)||'',mode:'',chqDate:'',oldNo:f.o.vno});vold.add(k);return['ok','',w]})()}catch(e){x=['err','Unexpected problem with this voucher: '+e.message]}
+   S.vouchers.push({id:uid(),n,...vcFyNo(kind,date),kind,type:c.type,date,lines,narr:rs.map(r=>r.o.narr).find(Boolean)||'',party:rs.map(r=>r.o.party).find(Boolean)||'',ref:rs.map(r=>r.o.ref).find(Boolean)||'',mode:'',chqDate:'',oldNo:f.o.vno});vold.add(k);return['ok','',w]})()}catch(e){x=['err','Unexpected problem with this voucher: '+e.message]}
    add('vouchers',f,x[0],x[1]);(x[2]||[]).forEach(m=>add('vouchers',f,'warn',m))})};
  /* payments: one row = one Bank payment voucher (Dr the debit account, Cr the bank) or, when the bank is "Cash", one Cash payment voucher, as on those pages */
  const bpRun=()=>{const rows=rowsBy.bankpays.slice().sort((a,b)=>dk(a.o.date)<dk(b.o.date)?-1:dk(a.o.date)>dk(b.o.date)?1:0);
@@ -4155,7 +4158,7 @@ function imEngine(){
    if(!cash&&o.mode&&!mode){w.push('Mode "'+o.mode+'" not understood, saved as Others')}
    const v={date,lines:[{a,dr:amt,cr:0},{a:b,dr:0,cr:amt}],narr:o.narr||'',ref:cash?'':(o.ref||'')};const k=keyOf(v);if(had.has(k))return['skip','Already in the app (same date, bank, account, amount, cheque no. and narration)'];
    const kd=cash?'cashpay':'bankpay',md=cash?'':mode||(o.mode?'Others':'');S.seq.vch=S.seq.vch||{};const n=S.seq.vch[kd]=(S.seq.vch[kd]||0)+1;S.vouchers=S.vouchers||[];
-   S.vouchers.push(Object.assign(v,{id:uid(),n,no:VK[kd].pre+' '+n,kind:kd,type:VK[kd].type,party:md==='Debited by bank'?'':(o.party||''),mode:md,chqDate:''}));
+   S.vouchers.push(Object.assign(v,{id:uid(),n,...vcFyNo(kd,v.date),kind:kd,type:VK[kd].type,party:md==='Debited by bank'?'':(o.party||''),mode:md,chqDate:''}));
    return['ok','',w]})()}catch(e){x=['err','Unexpected problem with this row: '+e.message]}
    add('bankpays',r,x[0],x[1]);(x[2]||[]).forEach(m=>add('bankpays',r,'warn',m))})};
  const run=(t,h,sorter)=>{const rows=rowsBy[t];if(sorter)rows.sort(sorter);rows.forEach(r=>{let x;try{x=h(r)}catch(e){x=['err','Unexpected problem with this row: '+e.message]}add(t,r,x[0],x[1],x[0]==='err'?x[3]:null);(x[2]||[]).forEach((m,j)=>add(t,r,'warn',m,j===0&&x[0]!=='err'?x[3]:null))})};
@@ -4704,7 +4707,7 @@ function ycClose(){const nx=ycNext();if(nx.to>today())return note('That year has
   const b=acBalances(nx.to,nx.from),lines=[];acAll().forEach(a=>{if(a.group!=='Income'&&a.group!=='Expenses')return;const x=r2(b[a.id]);if(Math.abs(x)<0.005)return;lines.push({a:a.id,dr:x<0?-x:0,cr:x>0?x:0})});
   let vid='';const dif=r2(lines.reduce((s,l)=>s+l.dr-l.cr,0));
   if(lines.length){lines.push({a:'ac2007',dr:dif<0?-dif:0,cr:dif>0?dif:0});S.seq.vch=S.seq.vch||{};const n=S.seq.vch.vouch=(S.seq.vch.vouch||0)+1;vid=uid();S.vouchers=S.vouchers||[];
-   S.vouchers.push({id:vid,n,no:'JV '+n,kind:'vouch',type:'Journal',date:nx.to,lines,narr:'Year-end transfer of '+(S1.sur>=0?'surplus':'deficit')+' for '+fyLab(nx.from)+' to Capital and reserves',party:'',ref:'',ye:1})}
+   S.vouchers.push({id:vid,n,...vcFyNo('vouch',nx.to),kind:'vouch',type:'Journal',date:nx.to,lines,narr:'Year-end transfer of '+(S1.sur>=0?'surplus':'deficit')+' for '+fyLab(nx.from)+' to Capital and reserves',party:'',ref:'',ye:1})}
   S.lockDate=nx.to;(S.closings=S.closings||[]).push({from:nx.from,to:nx.to,on:today(),by:ST.user?ST.user.name:'',sur:S1.sur,vid});log('Closed the year '+fyLab(nx.from)+', surplus '+inr(S1.sur));save();note('Year '+fyLab(nx.from)+' closed. Entries up to '+dmy(nx.to)+' are locked.')})}
 function ycReopen(){const cl=S.closings||[],c=cl[cl.length-1];if(!c||!isAdmin())return;
  askConfirm('Reopen '+fyLab(c.from)+'? The year-end transfer is removed and entries of that year can be changed again.',()=>{S.vouchers=(S.vouchers||[]).filter(v=>v.id!==c.vid);cl.pop();S.lockDate=cl.length?cl[cl.length-1].to:'';log('Reopened the year '+fyLab(c.from));save();note('Year reopened.')})}
@@ -5494,7 +5497,7 @@ function pageAgPay(){S.agPays=S.agPays||[];const ag=agents(),a=ui.apa||(ag[0]||{
  ${S.agPays.length?'<h3>TDS deducted by agent</h3>'+tbl(['Agent','PAN','Gross paid','TDS deducted'],Object.values(S.agPays.reduce((m,x)=>{const o=m[x.aid]||(m[x.aid]={aid:x.aid,g:0,t:0});o.g+=num(x.gross);o.t+=num(x.tds);return m},{})).map(o=>`<tr>${td(esc(pname(o.aid)))}${td(esc((P(o.aid)||{}).pan||'-'))}${td(inr(o.g),1)}${td(inr(o.t),1)}</tr>`),[2,3]):''}</div>`}
 function agPaySave(){const a=ui.apa||(agents()[0]||{}).id,d=$('ap_d').value,g=num($('ap_g').value),pct=num($('ap_t').value),b=$('ap_b').value;if(!a)return err('Choose the agent.');if(!d)return err('Enter the date.');{const lm=lockMsg(d);if(lm)return err(lm)}if(!(g>0))return err('Enter the commission amount.');
  const tds=Math.round(g*pct)/100,net=Math.round((g-tds)*100)/100,k=b===A.cash?'cashpay':'bankpay',c=VK[k];S.seq.vch=S.seq.vch||{};const n=S.seq.vch[k]=(S.seq.vch[k]||0)+1;S.vouchers=S.vouchers||[];const vid=uid();
- S.vouchers.push({id:vid,n,no:c.pre+' '+n,kind:k,type:c.type,date:d,lines:[{a:'ac4002',dr:g,cr:0},{a:'ac2008',dr:0,cr:tds},{a:b,dr:0,cr:net}],narr:'Agent commission '+pname(a)+', TDS '+pct+'%',party:pname(a),ref:$('ap_r').value.trim(),mode:b===A.cash?'':'NEFT',chqDate:''});
+ S.vouchers.push({id:vid,n,...vcFyNo(k,d),kind:k,type:c.type,date:d,lines:[{a:'ac4002',dr:g,cr:0},{a:'ac2008',dr:0,cr:tds},{a:b,dr:0,cr:net}],narr:'Agent commission '+pname(a)+', TDS '+pct+'%',party:pname(a),ref:$('ap_r').value.trim(),mode:b===A.cash?'':'NEFT',chqDate:''});
  S.tdsPct=pct;S.agPays.push({id:uid(),aid:a,date:d,gross:g,pct,tds,net,from:b===A.cash?'Cash':(acOf(b)||{}).name,ref:$('ap_r').value.trim(),vid});log('Agent commission paid to '+pname(a)+': '+inr(net)+' (TDS '+inr(tds)+')');save();ui.apg=null;note('Payment recorded. Voucher '+c.pre+' '+n+' made.');render()}
 function agPayDel(id){const x=S.agPays.find(y=>y.id===id);askConfirm('Delete this payment to '+pname(x.aid)+' and its voucher?',()=>{S.vouchers=(S.vouchers||[]).filter(v=>v.id!==x.vid);S.agPays=S.agPays.filter(y=>y.id!==id);save();render()})}
 /* ===== Bank reconciliation (BRS) from an uploaded bank statement =====
