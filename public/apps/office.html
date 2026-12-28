@@ -7022,6 +7022,15 @@ nfxj5s1j1d uxabtlij1d e4am4xuj1d 1jmrmawj1d`.split(/\s+/));
    FIXMSG=(FIXMSG?FIXMSG+' ':'')+'From the old account copies, '+done.join(' and ')+' now have their receipts (MC-10/20: 9 receipts incl. the 4,000 advance; MHP-21/20: 22 receipts incl. the 12,500 advance) and show as cancelled with the refund paid (MC-10/20 on 23-04-2024, refund 47,080 of 53,480; MHP-21/20 on 06-07-2026, refund 2,96,750); these were vouchers before, the accounts of 2026-27 stay the same.'}
   if(skip.length)FIXMSG=(FIXMSG?FIXMSG+' ':'')+'NOT done (already entered or changed): '+skip.join(', ')+'.';
   S.fixKept['mrj-cnc2']=K;S.fixes.push('mrj-cnc2');save()}
+ /* MRJ Chits: the 1,50,000 paid on 10-07-2020 (BP-20/75, Axis Bank, "chit amount paid in advance to R.Srinivas") to Loan on Chits was moved to Bid Payable by the old books
+    with JV-21/19 on 26-04-2021 ("loan on chits brought forward to bid payable a/c"); MRJ entered the old bid advances as prize payments and never had this part of the journal.
+    Same journal entered here, so Loan on Chits is 0 from 2021-22 as in the old books; 2026-27 is not affected (its openings are the old trial balance). Kept to reverse it. */
+ if(!S.fixes.includes('mrj-loan21')&&(S.bankAccts||[]).some(b=>b.bank==='Axis Bank'&&String(b.acctNo)==='913020056158136')){const K={v:null};
+  if(acAll().some(a=>a.id==='oc1103')&&(S.vouchers||[]).some(v=>v.ref==='BP-20/75')&&!(S.vouchers||[]).some(v=>v.ref==='JV-21/19-LC')){
+   const v=mkJV('2021-04-26',[{a:'ac2002',dr:150000},{a:'oc1103',cr:150000}],'Towards loan on chits brought forward to bid payable a/c: the 1,50,000 chit amount paid in advance on 10-07-2020 (BP-20/75) (old voucher JV-21/19)',{ref:'JV-21/19-LC',party:''});K.v=v.id;
+   log('Journal '+v.no+' of 26-04-2021: Loan on Chits 1,50,000 (BP-20/75 of 10-07-2020) moved to Bid Payable, as JV-21/19 of the old books');
+   FIXMSG=(FIXMSG?FIXMSG+' ':'')+'Journal '+v.no+' of 26-04-2021 added, as JV-21/19 of the old books: the 1,50,000 in Loan on Chits (BP-20/75 of 10-07-2020) moves to Bid Payable. The accounts of 2026-27 stay the same.'}
+  S.fixKept['mrj-loan21']=K;S.fixes.push('mrj-loan21');save()}
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */
