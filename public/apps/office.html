@@ -408,9 +408,11 @@ function reqCheck(specs,o){for(const f of specs){if(!f.req)continue;const v=o[f.
 function pickImg(k,inp){const f=inp.files[0];if(!f)return;const r=new FileReader();
  r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,240/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
   c.getContext('2d').drawImage(im,0,0,c.width,c.height);imgs[k]=c.toDataURL('image/jpeg',.7);const p=$('p_'+k);p.src=imgs[k];p.hidden=false};im.src=r.result};r.readAsDataURL(f)}
-/* group lists show running groups, closed groups or both (F.gFilt, chosen beside every group box); a closed group = closed by hand or past its termination date */
+/* group lists show running groups, closed groups or both (F.gFilt, chosen beside every group box); a closed group = closed by hand or 3 months past its termination date */
 const gTerm=g=>g.term||(g.start&&num(g.n)>0?iso(schedDate(g,num(g.n))):'');
-const gIsClosed=g=>!!g.closed||(!!gTerm(g)&&gTerm(g)<today());
+/* a group stays with the running groups for 3 months after its termination date, while the last installments come in (owner, 2026-12-29); closed by hand = closed at once */
+const G_GRACE_MONTHS=3,gGraceEnd=t=>{const d=new Date(t+'T00:00:00');if(isNaN(d))return t;const day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+G_GRACE_MONTHS);d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return iso(d)};
+const gIsClosed=g=>!!g.closed||(!!gTerm(g)&&gGraceEnd(gTerm(g))<today());
 const gFilt=()=>{if(!F.gFilt){try{F.gFilt=localStorage.getItem('cm-gfilt')||''}catch(e){}F.gFilt=F.gFilt||'run'}return F.gFilt};
 const gShown=g=>{const f=gFilt();return f==='all'||(f==='closed')===gIsClosed(g)};
 const gList=sel=>S.groups.filter(g=>g.id===sel||gShown(g));
