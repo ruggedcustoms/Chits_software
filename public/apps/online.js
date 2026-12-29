@@ -1306,6 +1306,139 @@
     };
   }
 
+  // ---- chit applications: people who signed up on the sign-in page (and members in the member app) asking to join a chit ----
+  // The office accepts (the person is registered with the details given and the enrolment form opens; staff pick the ticket)
+  // or rejects with a reason, which the applicant sees.
+  const APP = { list: null, loading: false, tab: 'Pending', open: '' };
+  async function appsLoad() {
+    if (APP.loading) return;
+    APP.loading = true; APP.err = '';
+    try { APP.list = await api('GET', '/applications' + (APP.tab === 'all' ? '' : '?status=' + APP.tab)); } catch (e) { APP.list = []; APP.err = e.status === 404 ? 'The server does not take applications yet.' : e.message; }
+    APP.loading = false;
+    if (ui.page === 'apps') render();
+  }
+  const APD = [['rel_type', 'Relation'], ['rel_name', 'Father / husband'], ['dob', 'Date of birth'], ['gender', 'Gender'], ['address', 'Address'], ['pincode', 'PIN code'],
+    ['occupation', 'Occupation'], ['employer', 'Employer'], ['income', 'Monthly income'], ['aadhaar', 'Aadhaar (last 4)'], ['pan', 'PAN'], ['alt_mobile', 'Other mobile'],
+    ['nominee', 'Nominee'], ['nominee_rel', 'Nominee relation'], ['nominee_age', 'Nominee age'], ['note', 'Note']];
+  window.cmApps = () => {
+    const head = '<h1>Chit applications</h1><p class="sub">People who signed up on the sign-in page, and members in the member app, asking to join a chit. '
+      + 'Accept registers the person with the details they gave (or uses the member already registered with that mobile) and opens the enrolment form, where you pick the ticket. '
+      + 'Reject asks for the reason, which the applicant sees. The chits they can choose are the groups ticked "Show to new applicants" (group form) and the sign-in page cards.</p>';
+    if (!SH.on) return head + '<div class="card empty">Applications come in when the company works on the shared data.</div>';
+    if (!APP.list) { appsLoad(); return head + '<p class="sub">Loading…</p>'; }
+    const tabs = [['Pending', 'Waiting'], ['Accepted', 'Accepted'], ['Rejected', 'Rejected'], ['Withdrawn', 'Withdrawn'], ['all', 'All']]
+      .map(([k, t]) => '<button class="btn ' + (APP.tab === k ? '' : 'g') + '" onclick="cmApp.tab=\'' + k + '\';cmApp.list=null;render()">' + t + '</button>').join(' ');
+    const rows = APP.list.map((x) => {
+      const d = x.details || {}, who = x.member_pid ? '<span class="pill good">member</span>' : '<span class="pill nps">new</span>';
+      const det = APD.filter(([k]) => d[k]).map(([k, t]) => '<b>' + t + ':</b> ' + esc(k === 'dob' ? dmy(d[k]) : d[k])).join(' · ');
+      const more = [x.email && 'Email: ' + esc(x.email), x.city && 'City: ' + esc(x.city), x.a_occupation && 'Occupation: ' + esc(x.a_occupation)].filter(Boolean).join(' · ');
+      const st = x.status === 'Pending' ? '<button class="btn sm" onclick="cmAppAccept(\'' + x.id + '\')">Accept</button> <button class="btn d sm" onclick="cmAppReject(\'' + x.id + '\')">Reject</button>'
+        : pill(x.status, x.status === 'Accepted' ? 'good' : 'mute') + (x.reason ? '<div class="muted">' + esc(x.reason) + '</div>' : '') + (x.decided_by_name ? '<div class="muted">' + esc(x.decided_by_name) + (x.decided_at ? ', ' + dmy(x.decided_at.slice(0, 10)) : '') + '</div>' : '')
+          + (x.status === 'Accepted' && x.office_pid && P(x.office_pid) ? ' <button class="btn g sm" onclick="cmAppEnrol(\'' + x.id + '\')">Enrol</button>' : '');
+      return '<tr>' + td(dmy(String(x.created_at).slice(0, 10))) + td('<b>' + esc(x.name) + '</b> ' + who + '<div class="muted">' + esc(x.mobile) + '</div>')
+        + td(esc(x.group_label)) + td(x.tickets, 1) + td('<div style="max-width:520px;font-size:12px">' + det + (more ? '<div class="muted">' + more + '</div>' : '') + '</div>')
+        + '<td style="white-space:nowrap">' + st + '</td></tr>';
+    });
+    return head + (APP.err ? '<div class="err">' + esc(APP.err) + '</div>' : '')
+      + '<div class="row" style="margin-bottom:10px">' + tabs + ' <button class="btn g sm" onclick="cmApp.list=null;render()">Refresh</button></div>'
+      + '<div class="card">' + (rows.length ? tbl(['Applied on', 'Applicant', 'Chit', 'Tickets', 'Details', ''], rows, [3]) : '<div class="empty">' + (APP.tab === 'Pending' ? 'No application is waiting.' : 'None.') + '</div>') + '</div>';
+  };
+  window.cmApp = APP;
+  // the member for an application: the one named (member app), else one registered with the same mobile, else a new member from the details
+  function appPerson(x) {
+    if (x.member_pid && P(x.member_pid)) return { pid: x.member_pid, made: false };
+    const same = S.persons.filter((p) => apMob(p) === x.mobile && num(p.mno) > 0);
+    if (same.length) return { pid: same[0].id, made: false, same };
+    const d = x.details || {}, fe = d.gender === 'Female' || /W\/O|D\/O/i.test(d.rel_type || '');
+    S.seq.m = Math.max(S.seq.m || 0, ...S.persons.map((y) => y.mno || 0)) + 1;
+    const p = { id: uid(), mno: S.seq.m, name: x.name, title: fe ? (/D\/O/i.test(d.rel_type || '') ? 'Ms.' : 'Mrs.') : 'Mr.', relType: (d.rel_type || 'S/O').toUpperCase(), relName: d.rel_name || '',
+      gender: d.gender || (fe ? 'Female' : 'Male'), dob: d.dob || '', occupation: d.occupation || x.a_occupation || '', occDetail: d.employer || '', income: num(d.income) || '',
+      pan: d.pan || '', aadhaar4: /^\d{4}$/.test(d.aadhaar || '') ? d.aadhaar : '', res_addr: d.address || '', res_city: x.city || '', res_pin: d.pincode || '', res_mobile: x.mobile,
+      res_phone: d.alt_mobile || '', res_email: x.email || '', roles: ['member'], entryDate: today(), appNote: 'Applied online ' + dmy(String(x.created_at).slice(0, 10)) };
+    S.persons.push(p);
+    log('Registered member ' + mno(p) + ' ' + p.name + ' from an online application (' + x.group_label + ')');
+    save();
+    return { pid: p.id, made: true };
+  }
+  window.cmAppAccept = (id) => {
+    const x = (APP.list || []).find((y) => y.id === id);
+    if (!x) return;
+    const same = !x.member_pid && S.persons.filter((p) => apMob(p) === x.mobile && num(p.mno) > 0);
+    askConfirm('Accept the application of ' + x.name + ' for ' + x.group_label + (x.tickets > 1 ? ' (' + x.tickets + ' tickets)' : '') + '? '
+      + (x.member_pid ? 'They are already a member.' : same.length ? 'Member ' + mno(same[0]) + ' ' + same[0].name + ' has the same mobile and will be used.' : 'They will be registered as a new member with the details they gave.')
+      + ' Then the enrolment form opens, to pick the ticket.', async () => {
+      const r = appPerson(x);
+      try { await api('PATCH', '/applications/' + id, { status: 'Accepted', office_pid: r.pid }); }
+      catch (e) { return note('The member is ' + (r.made ? 'registered' : 'chosen') + ', but the application could not be marked accepted: ' + e.message, 'bad'); }
+      x.status = 'Accepted'; x.office_pid = r.pid;
+      APP.list = null;
+      appEnrol(x);
+    });
+  };
+  function appEnrol(x) {
+    const d = x.details || {}, g = /^g:/.test(x.group_key || '') ? G(x.group_key.slice(2)) : null;
+    F.enrGroup = g ? g.id : '';
+    go('enroll', 'form');
+    note((g ? '' : 'Choose the group (they applied for: ' + x.group_label + '). ') + 'Pick the ticket for ' + x.name + (x.tickets > 1 ? '. They asked for ' + x.tickets + ' tickets: save this one, then enrol the next.' : '') + '. Nominee details are filled in from the application.');
+    setTimeout(() => {
+      const set = (k, v) => { const el = $(k); if (el && v) { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); } };
+      if (g && window.eFillTickets) eFillTickets();
+      set('e_pid', x.office_pid);
+      set('f_nomName', d.nominee); set('f_nomRel', d.nominee_rel); set('f_nomAge', d.nominee_age);
+      set('f_date', today());
+    }, 80);
+  }
+  window.cmAppEnrol = (id) => { const x = (APP.list || []).find((y) => y.id === id); if (x) appEnrol(x); };
+  window.cmAppReject = (id) => {
+    const x = (APP.list || []).find((y) => y.id === id);
+    if (!x) return;
+    const reason = prompt('Why is the application of ' + x.name + ' for ' + x.group_label + ' rejected? The applicant sees this.');
+    if (!reason || !reason.trim()) return;
+    api('PATCH', '/applications/' + id, { status: 'Rejected', reason: reason.trim() }).then(() => { APP.list = null; note('Rejected. The applicant sees the reason.'); render(); }, (e) => note(e.message, 'bad'));
+  };
+
+  // the groups ticked "Show to new applicants" that still have a vacant ticket, with the company's contact details
+  const AP = { h: null, off: false };
+  async function apGroupsPublish() {
+    if (!SH.on || !SH.canEdit || AP.off) return;
+    const groups = S.groups.filter((g) => g.showApply && !gIsClosed(g) && vacantTickets(g).length > 0 && auctionsOf(g.id).length < num(g.n))
+      .sort((a, b) => num(a.amount) - num(b.amount)).slice(0, 40)
+      .map((g) => ({ id: g.id, name: g.name, amount: num(g.amount), n: num(g.n), inst: chitInst(g), start: g.start || '', vacant: vacantTickets(g).length }));
+    const company = { name: S.company || '', addr: S.coAddr || '', phone: S.coPhone || '', mobile: S.coMobile || '', email: S.coEmail || '', web: S.coWeb || '' };
+    const body = { company, groups }, h = fnv(JSON.stringify(body));
+    if (h === AP.h) return;
+    try {
+      const cur = await api('GET', '/apply-groups');
+      if (cur.h !== h) await api('POST', '/apply-groups', Object.assign({ h }, body));
+      AP.h = h;
+    } catch (e) { if (e.status === 404 || e.status === 403) AP.off = true; else throw e; }
+  }
+  // Members who may sign in with a WhatsApp code: everyone with a mobile who holds a ticket in a running group (or one that
+  // ended in the last 6 months), and everyone whose page is already sent. Then the pages of members who signed in that way.
+  const MD = { h: null, off: false, on: null };
+  async function dirPublish() {
+    if (!SH.on || !SH.canEdit || MD.off) return;
+    if (MD.on == null) {
+      try { MD.on = !!(await api('GET', '/code/status')).on; } catch (e) { MD.off = true; return; }
+    }
+    if (!MD.on) return;
+    const since = (() => { const d = new Date(today() + 'T00:00:00'); d.setMonth(d.getMonth() - 6); return d.toISOString().slice(0, 10); })();
+    const ids = new Set(MV.hashes ? MV.hashes.keys() : []);
+    S.enrolls.forEach((e) => { const g = G(e.gid); if (g && e.pid && e.pid !== 'CO' && !g.closed && (!gIsClosed(g) || gTerm(g) >= since)) ids.add(e.pid); });
+    const list = [...ids].map((pid) => P(pid)).filter((p) => p && num(p.mno) > 0 && apMob(p)).map((p) => ({ pid: p.id, mno: num(p.mno), name: p.name || '', mobile: apMob(p) }))
+      .sort((a, b) => a.mno - b.mno);
+    const h = fnv(JSON.stringify(list));
+    if (h !== MD.h) {
+      const cur = await api('GET', '/member-directory');
+      if (cur.h !== h) for (let i = 0; i < list.length; i += 200) await api('POST', '/member-directory', { list: list.slice(i, i + 200), h, last: i + 200 >= list.length });
+      MD.h = h;
+    }
+    const st = await api('GET', '/member-directory');
+    const want = (st.want || []).filter((pid) => P(pid) && !(MV.hashes && MV.hashes.has(pid)));
+    if (want.length) await mvPublish(want, true);
+  }
+  window.cmDirPublish = dirPublish;
+
   // "Chits opening shortly" cards for the company's sign-in page, typed in on the Sign-in page cards page (S.promos):
   // chit value, number of months, monthly subscription.
   const OG = { h: null };
@@ -1330,6 +1463,8 @@
       try { await mvPublish(); } catch (e) { console.warn('Member app pages not sent', e); }
       try { await avPublish(); } catch (e) { console.warn('Agent app lists not sent', e); }
       try { await ogPublish(); } catch (e) { console.warn('New groups for the sign-in page not sent', e); }
+      try { await apGroupsPublish(); } catch (e) { console.warn('Groups for new applicants not sent', e); }
+      try { await dirPublish(); } catch (e) { console.warn('Member list for code sign-in not sent', e); }
       MV.busy = false;
       if (MV.again) { MV.again = false; mvSoon(2000); }
     }, ms == null ? 5000 : ms);

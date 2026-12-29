@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12766b">
+<title>Join a chit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* For people who signed up on the sign-in page (not members yet): the company, the chits open to join, an application form
+   and the answers from the office. Members open it from the member app (?as=member) to join another chit. */
+:root{--brand:#12766b;--accent:#f2a33a;--on:#fff;--ink:#17262a;--mute:#5d6e72;--line:#d5dfe1;--bad:#b42318;--good:#067647;--field:#f6f8f9;
+ --deep:color-mix(in srgb,var(--brand) 62%,#000);--soft:color-mix(in srgb,var(--brand) 9%,#fff)}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;color:var(--ink);background:var(--soft);min-height:100vh}
+[hidden]{display:none!important}
+header{background:radial-gradient(120% 140% at 0% 100%,color-mix(in srgb,var(--accent) 35%,var(--brand)) 0%,var(--brand) 50%,var(--deep) 100%);color:var(--on);padding:18px 18px 54px}
+.hd{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:14px}
+.logo{background:#fff;border-radius:14px;padding:6px 10px;display:flex;align-items:center;max-width:150px}
+.logo img{max-height:46px;max-width:100%;display:block}
+.hd h1{font-size:1.25rem;margin:0;line-height:1.2;flex:1}
+.hd .hi{font-size:.85rem;opacity:.85;margin:2px 0 0;font-weight:500}
+.out{background:color-mix(in srgb,#fff 14%,transparent);border:1px solid color-mix(in srgb,#fff 30%,transparent);color:inherit;border-radius:999px;padding:7px 14px;font:600 .82rem "Plus Jakarta Sans",sans-serif;cursor:pointer}
+main{max-width:760px;margin:-38px auto 0;padding:0 14px 40px}
+.card{background:#fff;border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 12px 34px color-mix(in srgb,var(--brand) 12%,transparent)}
+h2{font-size:1.05rem;margin:0 0 12px}
+.sub{color:var(--mute);margin:0 0 12px;font-size:.9rem}
+.chits{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.ch{border:1.5px solid color-mix(in srgb,var(--brand) 18%,#fff);border-radius:16px;padding:14px;position:relative;overflow:hidden}
+.ch::before{content:"";position:absolute;right:-28px;top:-28px;width:80px;height:80px;border-radius:50%;background:var(--accent);opacity:.18}
+.ch .k{font-size:.66rem;text-transform:uppercase;letter-spacing:.3px;color:var(--mute);font-weight:700}
+.ch .amt{font:800 1.45rem/1.1 "Plus Jakarta Sans",sans-serif;color:var(--brand);margin:2px 0 8px}
+.ch .row{display:flex;gap:16px;margin-bottom:6px}.ch .row b{font-size:1rem}
+.ch .tag{font-size:.78rem;font-weight:700;color:color-mix(in srgb,var(--accent) 60%,#000)}
+.btn{font:700 .92rem "Plus Jakarta Sans",sans-serif;border:0;border-radius:11px;padding:10px 16px;cursor:pointer;color:var(--on);background:linear-gradient(135deg,var(--brand),var(--deep))}
+.btn.g{background:#fff;color:var(--brand);border:1.5px solid color-mix(in srgb,var(--brand) 30%,#fff)}
+.btn.block{width:100%;margin-top:8px}
+.btn:disabled{opacity:.6;cursor:progress}
+label{display:block;font-weight:600;font-size:.84rem;margin:10px 0 5px}
+input,select,textarea{width:100%;font:inherit;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--field)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);background:#fff}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.fg .w{grid-column:1/-1}
+@media (max-width:560px){.fg{grid-template-columns:1fr}}
+.err{background:#fdecea;color:var(--bad);border-radius:10px;padding:9px 12px;margin:8px 0;font-weight:600;font-size:.9rem;border-left:4px solid var(--bad)}
+.ok{background:#ecfdf3;color:var(--good);border-radius:10px;padding:9px 12px;margin:8px 0;font-weight:600;font-size:.9rem;border-left:4px solid var(--good)}
+.ap{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.ap:first-of-type{border-top:0}
+.pill{display:inline-block;font-size:.75rem;font-weight:700;border-radius:999px;padding:2px 10px}
+.pill.Pending{background:#fff4e5;color:#9a5b00}.pill.Accepted{background:#ecfdf3;color:var(--good)}.pill.Rejected{background:#fdecea;color:var(--bad)}.pill.Withdrawn{background:#eef1f2;color:var(--mute)}
+.muted{color:var(--mute);font-size:.85rem}
+.ct{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ct a{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:700;font-size:.88rem;padding:9px 14px;border-radius:10px;background:var(--soft);color:var(--brand)}
+.ct a.wa{background:var(--accent);color:#1b1b1b}
+.empty{color:var(--mute);text-align:center;padding:14px}
+.lnk{background:none;border:0;color:var(--brand);font:600 .85rem "Plus Jakarta Sans",sans-serif;cursor:pointer;padding:0;text-decoration:underline}
+.by{color:var(--mute);font-size:.75rem;text-align:center;margin-top:20px}
+</style>
+</head>
+<body>
+<header><div class="hd" id="hd"></div></header>
+<main id="app"><div class="card"><p class="sub">Loading…</p></div></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
+const qp=new URLSearchParams(location.search),AS=qp.get('as')==='member'?'member':'applicant';
+const CO=qp.get('co')||ls.get(AS==='member'?'cm-member-co':'cm-applicant-co');
+const TOKEN=ls.get(AS==='member'?'cm-member-token':'cm-applicant-token');
+const inr=n=>'₹'+Math.round(Number(n)||0).toLocaleString('en-IN');
+const amtTxt=n=>n>=1e7&&n%1e5===0?'₹'+(n/1e7).toLocaleString('en-IN')+' Crore':n>=1e5&&n%1e3===0?'₹'+(n/1e5).toLocaleString('en-IN',{maximumFractionDigits:2})+' Lakh':inr(n);
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dtxt=d=>{if(!d)return'';const[y,m,dd]=String(d).slice(0,10).split('-');return +dd+' '+MON[+m-1]+' '+y};
+const V={d:null,err:'',ok:'',pick:'',busy:false,f:{}};
+
+function toLogin(msg){ls.set(AS==='member'?'cm-member-token':'cm-applicant-token','');location.replace('/login?co='+encodeURIComponent(CO||'')+'&who=member'+(msg?'#'+encodeURIComponent(msg):''))}
+async function call(method,path,body){
+ const r=await fetch('/api'+path,{method,headers:Object.assign({authorization:'Bearer '+TOKEN},body?{'content-type':'application/json'}:{}),body:body?JSON.stringify(body):undefined});
+ let d={};try{d=await r.json()}catch(e){}
+ if(r.status===401){toLogin();throw new Error('Please sign in again.')}
+ if(!r.ok)throw new Error(d.error||'Something went wrong ('+r.status+'). Check the internet connection.');
+ return d}
+
+async function load(){
+ if(!TOKEN)return toLogin();
+ try{const d=await call('GET',AS==='member'?'/member/join':'/applicant/home');
+  if(d.member_now){alert('Welcome! The office has made you a member. Please sign in again with your mobile number and PIN to see your chits.');return toLogin()}
+  V.d=d;brand(d.company||{});draw()}
+ catch(e){$('app').innerHTML='<div class="card"><div class="err">'+esc(e.message)+'</div><button class="btn g" onclick="load()">Try again</button></div>'}}
+
+function brand(c){const st=document.documentElement.style;if(c.color)st.setProperty('--brand',c.color);if(c.accent)st.setProperty('--accent',c.accent);
+ document.title='Join a chit · '+(c.name||'');
+ const me=V.d.me;
+ $('hd').innerHTML=(c.logo?'<div class="logo"><img src="'+esc(c.logo)+'" alt=""></div>':'')+'<div style="flex:1"><h1>'+esc(c.name||'')+'</h1><p class="hi">'+(me?'Welcome, '+esc(me.name):'Join another chit')+'</p></div>'
+  +(AS==='member'?'<button class="out" onclick="location.href=\'/apps/member.html?co='+encodeURIComponent(CO)+'\'">My chits</button>':'<button class="out" onclick="signOut()">Sign out</button>')}
+
+function chitCard(c){const pend=(V.d.applications||[]).some(a=>a.status==='Pending'&&a.group_key===c.key);
+ return'<div class="ch"><div class="k">Chit value</div><div class="amt">'+esc(amtTxt(c.amount))+'</div>'
+  +(c.name?'<div class="muted" style="margin:-6px 0 6px">Group '+esc(c.name)+'</div>':'')
+  +'<div class="row">'+(c.n?'<div><div class="k">Months</div><b>'+c.n+'</b></div>':'')+(c.inst?'<div><div class="k">Monthly</div><b>'+esc(inr(c.inst))+'</b></div>':'')+'</div>'
+  +'<div class="tag">'+(c.start?'Starts '+esc(dtxt(c.start)):'Opening shortly')+(c.kind==='group'&&c.vacant?' · '+c.vacant+' ticket'+(c.vacant>1?'s':'')+' left':'')+'</div>'
+  +(c.note?'<div class="muted">'+esc(c.note)+'</div>':'')
+  +(pend?'<div class="muted" style="margin-top:8px">You have applied. The office will contact you.</div>':'<button class="btn block" onclick="pick(\''+esc(c.key)+'\')">Apply to join</button>')+'</div>'}
+
+const REL=['S/O','D/O','W/O','C/O'];
+function form(){const c=(V.d.chits||[]).find(x=>x.key===V.pick);if(!c)return'';const f=V.f,mem=AS==='member',max=Math.min(5,c.kind==='group'&&c.vacant?c.vacant:5);
+ const inp=(k,l,extra,cls)=>'<div class="'+(cls||'')+'"><label for="a_'+k+'">'+l+'</label><input id="a_'+k+'" value="'+esc(f[k]||'')+'" '+(extra||'')+'></div>';
+ return'<div class="card" id="apf"><h2>Apply: '+esc(amtTxt(c.amount))+' chit'+(c.name?' ('+esc(c.name)+')':'')+'</h2>'
+  +'<p class="sub">'+(mem?'The office has your details already. Add anything that has changed.':'Your details for the chit agreement. The office checks them and calls you before enrolling you.')+'</p>'+(V.err?'<div class="err">'+esc(V.err)+'</div>':'')
+  +'<div class="fg"><div><label for="a_tickets">Number of tickets</label><select id="a_tickets">'+Array.from({length:max},(_,i)=>'<option '+(String(i+1)===String(f.tickets||1)?'selected':'')+'>'+(i+1)+'</option>').join('')+'</select></div><div></div>'
+  +(mem?'':'<div><label for="a_rel_type">Relation</label><select id="a_rel_type">'+REL.map(r=>'<option '+(r===(f.rel_type||'S/O')?'selected':'')+'>'+r+'</option>').join('')+'</select></div>'
+  +inp('rel_name','Father / husband name *')
+  +inp('dob','Date of birth *','type="date"')
+  +'<div><label for="a_gender">Gender</label><select id="a_gender">'+['Male','Female','Other'].map(r=>'<option '+(r===(f.gender||'Male')?'selected':'')+'>'+r+'</option>').join('')+'</select></div>'
+  +'<div class="w"><label for="a_address">Full address *</label><textarea id="a_address" rows="2">'+esc(f.address||'')+'</textarea></div>'
+  +inp('pincode','PIN code *','inputmode="numeric" maxlength="6"')
+  +inp('occupation','Occupation','',''))
+  +(mem?'':inp('employer','Employer or business name')+inp('income','Monthly income (₹)','inputmode="numeric"')+inp('aadhaar','Aadhaar, last 4 digits','inputmode="numeric" maxlength="4"')+inp('pan','PAN','maxlength="10" style="text-transform:uppercase"')+inp('alt_mobile','Another mobile number','inputmode="tel"'))
+  +inp('nominee','Nominee name'+(mem?'':' *'))+inp('nominee_rel','Nominee relation'+(mem?'':' *'),'placeholder="e.g. Wife, Son"')+inp('nominee_age','Nominee age','inputmode="numeric" maxlength="3"')
+  +'<div class="w"><label for="a_note">Anything else for the office</label><input id="a_note" value="'+esc(f.note||'')+'"></div></div>'
+  +'<div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="send" onclick="send()" '+(V.busy?'disabled':'')+'>'+(V.busy?'Sending…':'Send the application')+'</button><button class="btn g" onclick="V.pick=\'\';V.err=\'\';draw()">Cancel</button></div></div>'}
+
+function draw(){const d=V.d,c=d.company||{},L=d.chits||[],A=d.applications||[];
+ const ph=String(c.mobile||c.phone||'').replace(/[^\d+]/g,''),wa=ph.replace(/^\+/,'').replace(/^0/,''),wan=wa.length===10?'91'+wa:wa;
+ $('app').innerHTML=(V.ok?'<div class="ok">'+esc(V.ok)+'</div>':'')
+  +(V.pick?form():'')
+  +'<div class="card"><h2>Chits open to join</h2>'+(L.length?'<div class="chits">'+L.map(chitCard).join('')+'</div>':'<div class="empty">No new chit is open just now. Please call us to know when the next one starts.</div>')+'</div>'
+  +(A.length?'<div class="card"><h2>My applications</h2>'+A.map(a=>'<div class="ap"><div><b>'+esc(a.group_label)+'</b><div class="muted">'+a.tickets+' ticket'+(a.tickets>1?'s':'')+' · applied '+esc(dtxt(a.created_at))+'</div>'
+   +(a.status==='Rejected'&&a.reason?'<div class="muted" style="color:var(--bad)">'+esc(a.reason)+'</div>':'')+(a.status==='Accepted'?'<div class="muted" style="color:var(--good)">The office will call you to complete the enrolment.</div>':'')
+   +'</div><div style="text-align:right"><span class="pill '+esc(a.status)+'">'+(a.status==='Pending'?'Waiting':esc(a.status))+'</span>'+(a.status==='Pending'?'<div><button class="lnk" onclick="withdraw(\''+esc(a.id)+'\')">Withdraw</button></div>':'')+'</div></div>').join('')+'</div>':'')
+  +'<div class="card"><h2>Contact us</h2>'+(c.addr?'<div>'+esc(c.addr)+'</div>':'')+(c.email?'<div class="muted">'+esc(c.email)+'</div>':'')
+  +'<div class="ct">'+(ph?'<a href="tel:'+esc(ph)+'">Call '+esc(c.mobile||c.phone)+'</a>':'')+(c.phone&&c.mobile&&c.phone!==c.mobile?'<a href="tel:'+esc(String(c.phone).replace(/[^\d+]/g,''))+'">Office '+esc(c.phone)+'</a>':'')
+  +(wan.length>=11?'<a class="wa" href="https://wa.me/'+esc(wan)+'" target="_blank" rel="noopener">WhatsApp</a>':'')
+  +(/^https?:\/\//i.test(c.web||'')?'<a href="'+esc(c.web)+'" target="_blank" rel="noopener">Website</a>':'')+'</div></div>'
+  +(d.me?'<div class="card"><h2>My details</h2><div>'+esc(d.me.name)+' · '+esc(d.me.mobile)+'</div><div class="muted">'+[d.me.city,d.me.occupation,d.me.email].filter(Boolean).map(esc).join(' · ')+'</div></div>':'')
+  +'<p class="by">Software by <b>Rugged Customs</b></p>';
+ if(V.pick){const el=$('apf');if(el&&!V.scrolled){el.scrollIntoView({behavior:'smooth',block:'start'});V.scrolled=1}}}
+
+function pick(k){V.pick=k;V.err='';V.ok='';V.scrolled=0;draw()}
+function readF(){document.querySelectorAll('#apf [id^="a_"]').forEach(e=>{V.f[e.id.slice(2)]=e.value.trim()})}
+async function send(){readF();const f=V.f;
+ if(AS!=='member'){if(!f.rel_name)return fail("Enter your father's or husband's name.");if(!f.dob)return fail('Enter your date of birth.');if(!f.address)return fail('Enter your full address.');
+  if(!/^\d{6}$/.test(f.pincode||''))return fail('Enter the 6-digit PIN code.');if(!f.nominee||!f.nominee_rel)return fail("Enter the nominee's name and relation.")}
+ V.busy=true;V.err='';draw();
+ try{const r=await call('POST',AS==='member'?'/member/apply':'/applicant/apply',Object.assign({group_key:V.pick},f));
+  V.busy=false;V.pick='';V.ok='Your application for '+r.label+' is sent. The office will look at it and contact you.';await load();scrollTo(0,0)}
+ catch(e){V.busy=false;fail(e.message)}}
+function fail(m){V.err=m;draw();const el=$('apf');if(el)el.scrollIntoView({block:'start'})}
+async function withdraw(id){if(!confirm('Withdraw this application?'))return;
+ try{await call('POST',(AS==='member'?'/member/apply/':'/applicant/apply/')+encodeURIComponent(id)+'/withdraw');V.ok='Application withdrawn.';await load()}catch(e){alert(e.message)}}
+async function signOut(){try{await call('POST','/applicant/logout')}catch(e){}toLogin()}
+load();
+</script>
+</body>
+</html>

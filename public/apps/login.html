@@ -81,6 +81,14 @@ input:focus{outline:none;border-color:var(--brand);background:#fff;box-shadow:0 
 .help{display:flex;gap:8px;align-items:flex-start;background:var(--soft);border-radius:10px;padding:9px 12px;margin-top:14px;font-size:.84rem;color:var(--mute)}
 .help svg{flex:none;width:16px;height:16px;margin-top:2px;color:var(--brand)}
 .by{color:var(--mute);font-size:.75rem;margin:18px 0 0;text-align:center}
+.alt{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.alt button{font:600 .9rem "Plus Jakarta Sans",sans-serif;border:1.5px solid color-mix(in srgb,var(--brand) 30%,#fff);background:#fff;color:var(--brand);border-radius:11px;padding:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.alt button:hover{background:var(--soft)}.alt button svg{width:17px;height:17px}
+.alt .new{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,#fff);color:var(--ink)}
+.lnk{background:none;border:0;color:var(--brand);font:600 .86rem "Plus Jakarta Sans",sans-serif;cursor:pointer;padding:0;text-decoration:underline}
+.otp{letter-spacing:8px;font-size:1.3rem;font-weight:700;text-align:center;padding-left:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+input.plain{padding-left:12px}
 .by b{color:var(--brand)}
 
 /* "Chits opening shortly" cards in a row that slides by itself */
@@ -218,13 +226,30 @@ function draw(){let h='';const mem=V.who==='member';
   <div class="who" role="group" aria-label="I am"><button type="button" aria-pressed="${!mem}" onclick="setWho('staff')">${I.staff}Office staff</button><button type="button" aria-pressed="${mem}" onclick="setWho('member')">${I.member}Member</button></div>${errBox()}
   <form id="lf" method="post" action="#" onsubmit="event.preventDefault();signIn()">
   <label for="u">${mem?'Mobile number':'Username'}</label>${fld(I.user,`<input id="u" name="username" autocomplete="username" placeholder="${mem?'e.g. 98450 12345':'Your username'}" ${mem?'inputmode="tel"':''} value="${esc(V.user||(V.remember?ls.get('cm-login-user'):''))}">`)}
-  <label for="p">Password</label>${pwBox('p','current-password',mem)}
+  <label for="p">${mem&&V.brand&&V.brand.codeLogin?'PIN':'Password'}</label>${pwBox('p','current-password',mem)}
   <label class="rem"><input type="checkbox" id="rem" ${V.remember?'checked':''} onchange="V.remember=this.checked"> Remember me on this device</label>
   ${goBtn(['Sign in','Signing in…'],V.busy)}</form>
-  <div class="help">${I.info}<span>${mem?'Forgot your password? Ask the office for a new one.':'Forgot your password? Ask the owner.'} Use "Remember me" only on your own phone or office computer.</span></div>`;
+  ${mem&&V.brand&&V.brand.codeLogin?`<div class="alt"><button type="button" onclick="codeStart('login')">${I.wa}First time, or forgot your PIN? Get a code on WhatsApp</button><button type="button" class="new" onclick="codeStart('signup')">${I.user}New here? Sign up to join a chit</button></div>`:''}
+  <div class="help">${I.info}<span>${mem?(V.brand&&V.brand.codeLogin?'Members: sign in with your registered mobile number and your 6-digit PIN.':'Forgot your password? Ask the office for a new one.'):'Forgot your password? Ask the owner.'} Use "Remember me" only on your own phone or office computer.</span></div>`;
+ else if(V.step==='cmob')h=`<h1>${V.cfor==='signup'?'Sign up':'Get a code on WhatsApp'}</h1><p class="sub">${V.cfor==='signup'?'Enter your mobile number. We send a 6-digit code to its WhatsApp, to check that the number is yours.':'Enter your registered mobile number. We send a 6-digit code to its WhatsApp; then you choose your own PIN.'}</p>${errBox()}
+  <form onsubmit="event.preventDefault();codeSend()"><label for="cm">Mobile number</label>${fld(I.phone,`<input id="cm" inputmode="tel" autocomplete="tel" placeholder="e.g. 98450 12345" value="${esc(V.cm||'')}">`)}
+  ${goBtn(['Send the code','Sending…'],V.busy)}</form><p class="mute"><button class="lnk" onclick="codeBack()">Back to sign in</button></p>`;
+ else if(V.step==='cotp')h=`<h1>Enter the code</h1><p class="sub">We sent a 6-digit code to WhatsApp on <b>${esc(V.cm)}</b>. It works for 10 minutes.</p>${V.tcode?`<div class="help" style="margin:0 0 10px">${I.info}<span>Test server: the code is <b>${esc(V.tcode)}</b>.</span></div>`:''}${errBox()}
+  <form onsubmit="event.preventDefault();codeVerify()"><label for="co6">Code</label><input id="co6" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+  ${goBtn(['Check the code','Checking…'],V.busy)}</form>
+  <p class="mute">No message? <button class="lnk" id="resend" onclick="codeSend(true)">Send again</button> · <button class="lnk" onclick="V.step='cmob';V.err='';draw()">Change the number</button></p>`;
+ else if(V.step==='cpin'||V.step==='csign'){const sg=V.step==='csign';h=`<h1>${sg?'Your details':'Choose your PIN'}</h1><p class="sub">${sg?'A few details, so the company knows who you are. You give the rest only when you apply to join a chit.':'Welcome'+(V.cname?', '+esc(V.cname):'')+'. Choose a 6-digit PIN. You sign in with your mobile number and this PIN from now on.'}</p>${errBox()}
+  <form id="sf" onsubmit="event.preventDefault();codeFinish()"><input type="text" name="username" autocomplete="username" value="${esc(V.cm)}" hidden>
+  ${sg?`<label for="s_n">Full name *</label><input id="s_n" class="plain" autocomplete="name" value="${esc(V.sf.name||'')}">
+  <label for="s_c">City or area *</label><input id="s_c" class="plain" autocomplete="address-level2" value="${esc(V.sf.city||'')}">
+  <div class="two"><div><label for="s_o">Occupation</label><input id="s_o" class="plain" value="${esc(V.sf.occupation||'')}"></div><div><label for="s_e">Email</label><input id="s_e" class="plain" type="email" autocomplete="email" value="${esc(V.sf.email||'')}"></div></div>`:''}
+  <label for="n1">${sg?'Choose a 6-digit PIN *':'New PIN'}</label>${pwBox('n1','new-password',1)}
+  <label for="n2">PIN again</label>${pwBox('n2','new-password',1)}
+  <p class="mute">6 digits, not easy to guess (not 123456 or 111111).</p>
+  ${goBtn([sg?'Sign up':'Save and continue','Saving…'],V.busy)}</form>`}
  else if(V.step==='ok')h=`<h1>Signed in</h1><p class="sub">Welcome, ${esc(V.user)}.</p>
   <div class="help" style="margin:0 0 14px">${I.info}<span>If your browser asks <b>"Save password?"</b>, choose <b>Save</b>. Next time it fills in your password for you. This screen is shown only the first time on this ${V.kind==='staff'?'computer':'phone or computer'}.</span></div>
-  <button class="go" id="go" onclick="openApp()">${V.kind==='staff'?'Continue to the office':'Continue to my chits'}${I.arrow}</button>`;
+  <button class="go" id="go" onclick="openApp()">${V.kind==='staff'?'Continue to the office':V.kind==='applicant'?'Continue':'Continue to my chits'}${I.arrow}</button>`;
  else h=`<h1>Choose your own password</h1><p class="sub">You signed in with a temporary password. Choose your own to go on.</p>${errBox()}
   <form id="pf" method="post" action="#" onsubmit="event.preventDefault();setPw()"><input type="text" name="username" autocomplete="username" value="${esc(V.user)}" hidden>
   <label for="n1">New password</label>${pwBox('n1','new-password',V.kind!=='staff')}
@@ -234,8 +259,8 @@ function draw(){let h='';const mem=V.who==='member';
  h+='<p class="by">Software by <b>Rugged Customs</b></p>';
  $('app').innerHTML=h;
  // while signing in, keep the typed password in the boxes, so Safari and Firefox see it and offer to save it
- if(V.busy&&V.step==='login'&&$('p'))$('p').value=V.pw||'';if(V.busy&&V.step==='pw'&&$('n1')){$('n1').value=V.np||'';$('n2').value=V.np||''}
- const f=V.step==='code'?$('c'):V.step==='login'?($('u').value?$('p'):$('u')):V.step==='ok'?$('go'):$('n1');if(f&&!V.busy)f.focus()}
+ if(V.busy&&V.step==='login'&&$('p'))$('p').value=V.pw||'';if(V.busy&&(V.step==='pw'||V.step==='cpin'||V.step==='csign')&&$('n1')){$('n1').value=V.np||'';$('n2').value=V.np||''}
+ const f=V.step==='code'?$('c'):V.step==='login'?($('u').value?$('p'):$('u')):V.step==='ok'?$('go'):V.step==='cmob'?$('cm'):V.step==='cotp'?$('co6'):V.step==='csign'?$('s_n'):$('n1');if(f&&!V.busy)f.focus()}
 
 async function brand(code){try{const r=await fetch('/api/brand?co='+encodeURIComponent(code));if(r.ok){V.brand=await r.json();const st=document.documentElement.style;
   if(V.brand.color){st.setProperty('--brand',V.brand.color);st.setProperty('--on',onColor(V.brand.color));const m=document.querySelector('meta[name=theme-color]');if(m)m.content=V.brand.color}
@@ -254,6 +279,26 @@ async function signIn(){const u=$('u').value.trim(),p=$('p').value;V.user=u;V.pw
   if(r.must_change){V.cur=p;V.step='pw';V.busy=false;return draw()}
   enter()}
  catch(e){V.busy=false;V.err=e.message;draw();$('p').value=''}}
+
+/* WhatsApp code: first sign-in or forgotten PIN for members, and sign-up for people who are not members */
+function codeStart(f){V.cfor=f;V.cm=V.cm||(/^\d[\d ]{9,}$/.test(($('u')||{}).value||'')?$('u').value:'');V.err='';V.step='cmob';V.sf={};draw()}
+function codeBack(){V.step='login';V.err='';V.tcode='';draw()}
+async function codeSend(again){const m=again?V.cm:$('cm').value.trim();if(!/^(\+?91|0)?[6-9]\d{9}$/.test(m.replace(/[\s-]/g,''))){V.err='Enter your 10-digit mobile number.';return draw()}
+ V.cm=m;V.busy=true;V.err='';draw();
+ try{const r=await post('/code/send',{company_code:V.co||CO,mobile:m});V.tcode=r.test_code||'';V.busy=false;V.step='cotp';draw();if(again){V.err='';const b=$('resend');if(b)b.textContent='Sent again'}}
+ catch(e){V.busy=false;V.err=e.message;draw()}}
+async function codeVerify(){const c=$('co6').value.replace(/\D/g,'');if(c.length!==6){V.err='Enter the 6-digit code from WhatsApp.';return draw()}
+ V.busy=true;V.err='';draw();
+ try{const r=await post('/code/verify',{company_code:V.co||CO,mobile:V.cm,code:c});V.ticket=r.ticket;V.cwho=r.who;V.cname=r.name||'';V.busy=false;V.step=r.who==='new'?'csign':'cpin';draw()}
+ catch(e){V.busy=false;V.err=e.message;draw()}}
+async function codeFinish(){const a=$('n1').value,b=$('n2').value,sg=V.step==='csign';
+ if(sg){V.sf={name:$('s_n').value.trim(),city:$('s_c').value.trim(),occupation:$('s_o').value.trim(),email:$('s_e').value.trim()};
+  if(V.sf.name.length<2){V.err='Enter your full name.';return draw()}if(!V.sf.city){V.err='Enter your city or area.';return draw()}}
+ if(!/^\d{6}$/.test(a)){V.err='The PIN must be 6 digits.';return draw()}if(a!==b){V.err='The two PINs do not match.';return draw()}
+ V.np=a;V.busy=true;V.err='';draw();
+ try{const r=await post('/code/finish',Object.assign({company_code:V.co||CO,ticket:V.ticket,pin:a},sg?V.sf:{}));
+  V.kind=r.kind;V.token=r.token;V.user=V.cm.replace(/\D/g,'').slice(-10);V.pw=a;V.tcode='';ls.set('cm-login-who','member');if(V.remember)ls.set('cm-login-user',V.user);enter()}
+ catch(e){V.busy=false;V.err=e.message;if(/took too long|new code/i.test(e.message)){V.step='cmob'}draw()}}
 
 async function setPw(){const a=$('n1').value,b=$('n2').value;V.np=a;
  if(a!==b){V.err='The two passwords do not match.';return draw()}
@@ -275,6 +320,7 @@ async function enter(){const co=V.co||CO,k='cm-pw-offered-'+String(co).toLowerCa
 function openApp(){const co=V.co||CO;
  if(V.kind==='agent'){ls.set('cm-agent-token',V.token);ls.set('cm-agent-co',co);location.replace('/apps/agent.html?co='+encodeURIComponent(co))}
  else if(V.kind==='staff'){ls.set('cm-token',V.token);ls.set('cm-company',co);ls.set('cm-token-co',co);ls.set('cm-mode','online');location.replace('/apps/office.html?co='+encodeURIComponent(co))}
+ else if(V.kind==='applicant'){ls.set('cm-applicant-token',V.token);ls.set('cm-applicant-co',co);location.replace('/apps/join.html?co='+encodeURIComponent(co))}
  else{ls.set('cm-member-token',V.token);ls.set('cm-member-co',co);ls.set('cm-member-token-co',co);location.replace('/apps/member.html?co='+encodeURIComponent(co))}}
 
 /* the phone apps open this page every time they start: when this phone is already signed in to this company, go
@@ -283,6 +329,7 @@ function openApp(){const co=V.co||CO;
 const STAY=(()=>{let w='';try{w=new URLSearchParams(location.search).get('who')||''}catch(e){}if(!w||!CO)return false;
  const same=k=>ls.get(k).toLowerCase()===String(CO).toLowerCase(),c=encodeURIComponent(CO);
  if(w==='member'&&ls.get('cm-member-token')&&same('cm-member-token-co')){location.replace('/apps/member.html?co='+c);return true}
+ if(w==='member'&&ls.get('cm-applicant-token')&&same('cm-applicant-co')){location.replace('/apps/join.html?co='+c);return true}
  if(w==='staff'&&ls.get('cm-agent-token')&&same('cm-agent-co')){location.replace('/apps/agent.html?co='+c);return true}
  return false})();
 if(!STAY){stage();

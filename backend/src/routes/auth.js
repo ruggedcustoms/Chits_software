@@ -1,10 +1,12 @@
 // First-time setup, sign in and out, and staff logins.
 
 import { HttpError, bad, conflict, forbidden, json, newId, notFound, readBody, str, todayIst } from '../lib/http.js';
-import { checkPasswordRules, checkStaffPassword, hashPassword, login, logout, memberLogin, requirePerm, sha256Hex, verifyPassword } from '../lib/auth.js';
+import { checkPasswordRules, checkStaffPassword, hashPassword, login, logout, memberLogin, mobileOf, requirePerm, sha256Hex, verifyPassword } from '../lib/auth.js';
 import { auditStatement } from '../lib/books.js';
 import { cleanCode, companyStatements } from '../lib/company.js';
 import { licenceMessage } from '../lib/licence.js';
+import { applicantLogin } from '../lib/applicant.js';
+import { codeSender } from './signup.js';
 
 // Creates a company with its roles, chart of accounts and owner login.
 // Needs the SETUP_KEY secret (set with `wrangler secret put SETUP_KEY`), so the public cannot create companies.
@@ -54,7 +56,7 @@ async function brand({ env, query }) {
   const today = new Date(Date.now() + 330 * 6e4).toISOString().slice(0, 10);
   const groups = og && Array.isArray(og.groups) ? og.groups.filter((g) => !g.start || g.start >= today) : [];
   return json({ code: row.code || row.id, name: b.display_name || row.name, logo: b.logo || null, color: b.color || null, accent: b.accent || null, website: b.website || null,
-    phone: (og && og.phone) || row.phone || null, groups });
+    phone: (og && og.phone) || row.phone || null, groups, codeLogin: !!(await codeSender(env, env.DB, row.id)) });
 }
 
 async function signIn({ request, env }) {
@@ -201,7 +203,16 @@ async function signInAny({ request, env }) {
       const r = await db.prepare('SELECT r.name FROM users u JOIN roles r ON r.id = u.role_id WHERE u.company_id = ? AND u.username = ?').bind(companyId, username).first();
       return json({ kind: r && r.name === 'Collection agent' ? 'agent' : 'staff', ...out });
     }
-    return json({ kind: 'member', ...(await memberLogin(db, companyId, username, b.password, ip)) });
+    try {
+      return json({ kind: 'member', ...(await memberLogin(db, companyId, username, b.password, ip)) });
+    } catch (e) {
+      // not a member login (or a wrong one): someone who signed up, by mobile + PIN
+      const mob = mobileOf(username);
+      if (!mob || !(e instanceof HttpError) || e.status !== 401) throw e;
+      const out = await applicantLogin(db, companyId, mob, b.password, ip);
+      if (!out) throw e;
+      return json(out);
+    }
   } catch (e) { throw plain(e); }
 }
 
