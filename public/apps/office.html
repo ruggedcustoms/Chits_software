@@ -623,6 +623,7 @@ function acEntries(){const GM=!S.acNet,HELD=GM?A.os:A.held,E=[],bf=booksFrom(),p
  S.future.forEach(f=>{if(f.cancel||f.dis)return;push(f.date,'Advance receipt','F'+f.no,pnt(f),[{a:cashOrBank(f.mode,f.debit),dr:num(f.amount)},{a:advAc(),cr:num(f.amount)-fChg(f)},{a:A.bch,cr:num(f.bankCharge)},{a:A.oth,cr:fChg(f)-num(f.bankCharge)}]);
   (f.refunds||[]).forEach(x=>{const dd=isDisD(x);if(x.dis&&!dd)return;const no='SRF '+x.vno,nar=pnt(f)+' (advance receipt F'+f.no+')',L=[{a:advAc(),dr:num(x.amount)+num(x.ded)},{a:bkId(x.acctId),cr:num(x.amount)},{a:A.canc,cr:num(x.ded)}];push(x.date,'Subscriber refund',no,nar,L);if(dd)disBack(dd,no,x,nar,L)})});
  if(!GM)S.auctions.forEach(a=>{if(coWon(a))return;const g=G(a.gid)||{},np=num(netOf(a)),cm=num(a.comm),gs=num(a.gst);push(a.date,'Auction',a.no+' '+(g.name||''),'Auction '+a.no+' of '+(g.name||'')+': ticket '+a.ticket,[{a:A.held,dr:np+cm+gs},{a:A.prize,cr:np},{a:A.comm,cr:cm},{a:A.gst,cr:gs}])});
+  /* S.gstBP (as the old software): the GST on each month's auctions is taken out of BID PAYABLE at the auction; otherwise it is held in GST receivable and recovered as each prize is paid */
   if(GM){const byM={},MN=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];S.auctions.forEach(a=>{if(G(a.gid)&&a.date)(byM[a.date.slice(0,7)]=byM[a.date.slice(0,7)]||[]).push(a)});
    Object.keys(byM).sort().forEach(m=>{const y=+m.slice(0,4),mo=+m.slice(5,7),last=m+'-'+String(new Date(y,mo,0).getDate()).padStart(2,'0'),first=mo===12?(y+1)+'-01-01':y+'-'+String(mo+1).padStart(2,'0')+'-01',nar='Auction Entry For The month of : '+MN[mo-1]+' '+y;
     let gross=0,prize=0,comm=0,pool=0,co=0,gst=0,own=0,fd=0;
@@ -630,10 +631,10 @@ function acEntries(){const GM=!S.acNet,HELD=GM?A.os:A.held,E=[],bf=booksFrom(),p
      if(coWon(a))co+=num(g.amount);else{const p=Math.max(0,num(a.pool));prize+=num(a.prize);pool+=p;comm+=num(a.bid)-p;gst+=num(a.gst);fd+=nco*num(a.div)}});
     const J=(d,k,l)=>push(d,'Auction journal','AJV '+m+k,nar,l);
     J(last,'-1',[{a:A.os,dr:gross},{a:A.sub,cr:gross}]);J(last,'-2',[{a:A.bids,dr:prize},{a:A.prize,cr:prize}]);J(last,'-3',[{a:A.bids,dr:comm},{a:A.comm,cr:comm}]);J(last,'-4',[{a:A.bids,dr:pool},{a:A.div,cr:pool}]);
-    J(last,'-5',[{a:A.bids,dr:co},{a:A.fchit,cr:co}]);J(last,'-6',[{a:A.inv,dr:own},{a:A.os,cr:own}]);J(last,'-7',[{a:A.gstr,dr:gst},{a:A.gst,cr:gst}]);
+    J(last,'-5',[{a:A.bids,dr:co},{a:A.fchit,cr:co}]);J(last,'-6',[{a:A.inv,dr:own},{a:A.os,cr:own}]);J(last,'-7',[{a:S.gstBP?A.prize:A.gstr,dr:gst},{a:A.gst,cr:gst}]);
     J(first,'-8',[{a:A.div,dr:pool},{a:A.os,cr:pool}]);J(first,'-9',[{a:A.os,dr:fd},{a:A.fdiv,cr:fd}])})}
  const gdone={};
-  S.payouts.forEach(x=>{const dd=isDisD(x);if(x.dis&&!dd)return;const a=S.auctions.find(y=>y.id===x.aid)||{},g=G(a.gid)||{},am=num(x.amount),ab=num(x.adjBP),av=num(x.adjAdv);let gp=0;if(GM&&num(a.gst)>0&&netOf(a)>0){gp=Math.min(r2(num(a.gst)-(gdone[a.id]||0)),r2(num(a.gst)*(am+ab+av)/netOf(a)));gdone[a.id]=(gdone[a.id]||0)+gp}
+  S.payouts.forEach(x=>{const dd=isDisD(x);if(x.dis&&!dd)return;const a=S.auctions.find(y=>y.id===x.aid)||{},g=G(a.gid)||{},am=num(x.amount),ab=num(x.adjBP),av=num(x.adjAdv);let gp=0;if(GM&&!S.gstBP&&num(a.gst)>0&&netOf(a)>0){gp=Math.min(r2(num(a.gst)-(gdone[a.id]||0)),r2(num(a.gst)*(am+ab+av)/netOf(a)));gdone[a.id]=(gdone[a.id]||0)+gp}
   const no=(x.series||'BPY')+' '+(x.vno||''),nar=(g.name||'')+' / ticket '+a.ticket+', '+pnt(enrollOf(a.gid,a.ticket)||{}),L=[{a:A.prize,dr:am+ab+av+gp},{a:(x.mode==='Cash'?A.cash:bkId(x.acctId)),cr:am},{a:HELD,cr:ab},{a:A.badv,cr:av},{a:A.gstr,cr:gp}];
   push(x.date,'Bid payment',no,nar,L);if(dd){gdone[a.id]-=gp;disBack(dd,no,x,nar,L)}});
  S.cancels.forEach(c=>{const g=G(c.gid)||{},pd=num(c.paid),cm=num(c.comm),ch=num(c.chg)+num(c.oth);
@@ -7031,6 +7032,12 @@ nfxj5s1j1d uxabtlij1d e4am4xuj1d 1jmrmawj1d`.split(/\s+/));
    log('Journal '+v.no+' of 26-04-2021: Loan on Chits 1,50,000 (BP-20/75 of 10-07-2020) moved to Bid Payable, as JV-21/19 of the old books');
    FIXMSG=(FIXMSG?FIXMSG+' ':'')+'Journal '+v.no+' of 26-04-2021 added, as JV-21/19 of the old books: the 1,50,000 in Loan on Chits (BP-20/75 of 10-07-2020) moves to Bid Payable. The accounts of 2026-27 stay the same.'}
   S.fixKept['mrj-loan21']=K;S.fixes.push('mrj-loan21');save()}
+ /* MRJ Chits: GST on the auctions is booked as in the old software, out of BID PAYABLE at the auction, not held in GST receivable until the prize is paid (owner, 29-12-2026).
+    Only the way the accounts are worked out changes (S.gstBP); no entry is changed. Bid Payable then equals the old trial balance; 2026-27 openings are not affected. Undo: remove S.gstBP. */
+ if(!S.fixes.includes('mrj-gstbp')&&(S.bankAccts||[]).some(b=>b.bank==='Axis Bank'&&String(b.acctNo)==='913020056158136')){S.gstBP=true;
+  log('Accounts: GST on auctions now taken out of BID PAYABLE at the auction, as in the old software (no longer held in GST receivable)');
+  FIXMSG=(FIXMSG?FIXMSG+' ':'')+'The GST on auctions is now booked as in the old software: out of BID PAYABLE at the auction. GST receivable is no longer used for it, so Bid Payable matches the old trial balance.';
+  S.fixKept['mrj-gstbp']={};S.fixes.push('mrj-gstbp');save()}
 }
 function initS(c){S.seq.m=Math.max(S.seq.m||0,...S.persons.map(x=>x.mno||0));S.persons.forEach(p=>{if(!p.mno)p.mno=++S.seq.m});S.auctions.forEach(a=>{const g=G(a.gid);if(!g)return;const c=calcAuction(g,a.bid,a.gstPct);Object.assign(a,{comm:c.comm,gst:c.gst,prize:c.prize,netPrize:c.netPrize,pool:c.pool,div:c.div,net:c.net})});if(!S.company&&c&&c.name)S.company=c.name;if(S.accts.length)AX.forEach(a=>{if(!S.accts.some(x=>x.id===a.id))S.accts.push(Object.assign({},a))});ocApply();save()}
 /* paste a date into any date box (15/12/2023, 15-12-2023, 15.12.23, 2023-12-15, 15 Dec 2023) */
