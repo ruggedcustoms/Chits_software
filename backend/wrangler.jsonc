@@ -14,6 +14,13 @@
       "database_name": "chit-master-dev",
       "database_id": "de0e7031-8773-4fff-8fdf-d51fa2ff2881",
       "migrations_dir": "migrations"
+    },
+    // MRJ Chits keeps its data in a database of its own; DB_<CODE> serves the company with that code (src/lib/split.js)
+    {
+      "binding": "DB_MRJ",
+      "database_name": "mrj-chits",
+      "database_id": "a9e01c41-9df7-44a2-9823-1e7d1d80cae5",
+      "migrations_dir": "migrations"
     }
   ]
 }

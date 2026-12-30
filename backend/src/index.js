@@ -21,6 +21,7 @@ import { payRoutes } from './routes/pay.js';
 import { pushRoutes } from './routes/push.js';
 import { signupRoutes } from './routes/signup.js';
 import { waHookRoutes } from './routes/wahook.js';
+import { envFor, isSplitCompany, splitsOf } from './lib/split.js';
 
 async function health({ env, request }) {
   const start = Date.now();
@@ -69,9 +70,23 @@ export default {
       if (r.method !== request.method) continue;
       const params = Object.fromEntries(r.names.map((n, i) => [n, decodeURIComponent(m[i + 1])]));
       try {
-        const ctx = r.public ? null : r.platform ? await authenticatePlatform(env.DB, request) : r.member ? await authenticateMember(env.DB, request) : await authenticate(env.DB, request);
+        // a company with a database of its own (binding DB_<CODE>) is served from it: see lib/split.js
+        const [e2, split] = await envFor(request, env, url, r);
+        const ctx = r.public ? null : r.platform ? await authenticatePlatform(e2.DB, request) : r.member ? await authenticateMember(e2.DB, request) : await authenticate(e2.DB, request);
+        // an old sign-in of such a company left in the main database is not used
+        if (ctx && !r.platform && !split && ctx.companyId && (await isSplitCompany(env, ctx.companyId))) throw new HttpError(401, 'Please sign in again.');
         if (ctx && !r.public && !r.platform) gate(ctx, r, request.method, url.pathname);
-        return await r.handler({ request, env, ctx, params, query: url.searchParams });
+        try {
+          return await r.handler({ request, env: e2, ctx, params, query: url.searchParams });
+        } catch (err) {
+          // pictures of notices have no company in the link: look in the other databases too
+          if (!(err instanceof HttpError && err.status === 404 && !split && url.pathname.startsWith('/api/push/img/'))) throw err;
+          for (const s of splitsOf(env)) {
+            const r2 = await r.handler({ request, env: { ...env, DB: s.db, MAIN_DB: env.DB }, ctx, params, query: url.searchParams }).catch(() => null);
+            if (r2) return r2;
+          }
+          throw err;
+        }
       } catch (err) {
         const known = err instanceof HttpError ? err : dbError(err);
         if (known) return json({ error: known.message, details: known.details }, known.status);
