@@ -22,6 +22,7 @@ import { pushRoutes } from './routes/push.js';
 import { signupRoutes } from './routes/signup.js';
 import { waHookRoutes } from './routes/wahook.js';
 import { envFor, isSplitCompany, splitsOf } from './lib/split.js';
+import { waRoutes } from './routes/whatsapp.js';
 
 async function health({ env, request }) {
   const start = Date.now();
@@ -38,7 +39,7 @@ const compile = ([method, path, handler, opts = {}]) => {
   return { method, re, names, handler, public: !!opts.public, member: !!opts.member, platform: !!opts.platform };
 };
 
-const routes = [['GET', '/api/health', health, { public: true }], ...authRoutes, ...masterRoutes, ...moneyRoutes, ...reportRoutes, ...syncRoutes, ...officeRoutes, ...agentRoutes, ...mailRoutes, ...payRoutes, ...pushRoutes, ...signupRoutes, ...waHookRoutes, ...memberRoutes, ...platformRoutes].map(compile);
+const routes = [['GET', '/api/health', health, { public: true }], ...authRoutes, ...masterRoutes, ...moneyRoutes, ...reportRoutes, ...syncRoutes, ...officeRoutes, ...agentRoutes, ...mailRoutes, ...payRoutes, ...pushRoutes, ...signupRoutes, ...waHookRoutes, ...waRoutes, ...memberRoutes, ...platformRoutes].map(compile);
 
 // Staff and members who must first set their own password, and companies whose licence has expired
 // (read-only during the grace days), may do only these.

@@ -24,18 +24,21 @@ const addMinutes = (iso, m) => new Date(Date.parse(iso) + m * 60e3).toISOString(
 const parse = (s) => { try { return JSON.parse(s || '{}') || {}; } catch { return {}; } };
 const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, n);
 
-// how codes are sent for this company: { test } or { token, phone, tpl, lang } or null (not ready)
+// how codes are sent for this company: { test } or { cm, tpl, lang } (ChatMitra, CHATMITRA_<CODE>_TOKEN) or { token, phone, tpl, lang } (Meta) or null (not ready)
 export async function codeSender(env, db, companyId) {
   if (env.CODE_TEST === '1') return { test: true };
   const r = await db.prepare('SELECT code FROM companies WHERE id = ?').bind(companyId).first();
   if (!r || !r.code) return null;
   const C = String(r.code).toUpperCase().replace(/[^A-Z0-9]/g, '_');
   const token = env['META_WA_' + C + '_TOKEN'], phone = env['META_WA_' + C + '_PHONE'] || META_PHONE[C], tpl = env['META_WA_' + C + '_CODE_TPL'];
-  return token && phone && tpl ? { token, phone, tpl, lang: env['META_WA_' + C + '_CODE_LANG'] || 'en' } : null;
+  const lang = env['META_WA_' + C + '_CODE_LANG'] || 'en', cm = env['CHATMITRA_' + C + '_TOKEN'];
+  if (cm && tpl) return { cm, tpl, lang };
+  return token && phone && tpl ? { token, phone, tpl, lang } : null;
 }
 
 // a WhatsApp Authentication template: the code in the text and in the "Copy code" button
 async function sendCode(k, mobile, code) {
+  if (k.cm) return cmCode(k, mobile, code);
   let res, j = null;
   try {
     res = await fetch(GRAPH + k.phone + '/messages', {
@@ -55,6 +58,26 @@ async function sendCode(k, mobile, code) {
   const er = (j && j.error) || {};
   console.error('WhatsApp code not sent', res.status, er.code, er.message);
   if (Number(er.code) === 131026 || Number(er.code) === 131030) return 'This number is not on WhatsApp. Please contact the office.';
+  return 'The code could not be sent on WhatsApp just now. Please try again in a few minutes.';
+}
+
+// the same through ChatMitra (Meta's template format inside ChatMitra's envelope)
+async function cmCode(k, mobile, code) {
+  let res, j = null;
+  try {
+    res = await fetch('https://backend.chatmitra.com/developer/api/send_message', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + k.cm, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipient_mobile_number: '91' + mobile, messages: [{ kind: 'template', template: { name: k.tpl, language: k.lang, components: [
+        { type: 'body', parameters: [{ type: 'text', text: code }] },
+        { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] },
+      ] } }] }),
+    });
+    j = await res.json().catch(() => null);
+  } catch (e) { return 'Could not reach WhatsApp. Please try again.'; }
+  const refused = !j || j.success === false || j.status === false || String(j.status || '').toLowerCase() === 'error' || !!j.error;
+  if (res.ok && !refused) return null;
+  console.error('WhatsApp code not sent (ChatMitra)', res.status, JSON.stringify(j || {}).slice(0, 300));
   return 'The code could not be sent on WhatsApp just now. Please try again in a few minutes.';
 }
 
