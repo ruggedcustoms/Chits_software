@@ -221,7 +221,7 @@ function apiBase(path) { return /^\/wa(\/|$|\?)/.test(path) && /(^|\.)mrjchits\.
   let COID = ''; // this company's id, for the member app link
 
   async function api(method, path, body) {
-    const res = await fetch('/api' + path, {
+    const res = await fetch(apiBase(path) + path, {
       method, headers: Object.assign({ 'content-type': 'application/json' }, token ? { authorization: 'Bearer ' + token } : {}),
       body: body ? JSON.stringify(body) : undefined,
     });
