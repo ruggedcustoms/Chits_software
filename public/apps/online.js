@@ -1,3 +1,6 @@
+// MRJ's own site (mrjchits.co.in) has its /api on another server without WhatsApp: its WhatsApp requests go to the main server,
+// which serves the same MRJ database and sign-ins.
+function apiBase(path) { return /^\/wa(\/|$|\?)/.test(path) && /(^|\.)mrjchits\.co\.in$/.test(location.hostname) ? 'https://chit-master-api.chit-master-api.workers.dev/api' : '/api'; }
 /* Online mode for the office software.
  *
  * The office page keeps all its data in one object, S, and calls save() after every change.
@@ -765,7 +768,7 @@
   async function shSend(method, path, body, type) {
     let res;
     try {
-      res = await fetch('/api' + path, { method, headers: Object.assign({ authorization: 'Bearer ' + token }, type ? { 'content-type': type } : {}), body });
+      res = await fetch(apiBase(path) + path, { method, headers: Object.assign({ authorization: 'Bearer ' + token }, type ? { 'content-type': type } : {}), body });
     } catch (e) { const x = new Error('No internet connection.'); x.offline = true; throw x; }
     if (path.startsWith('/office-data/snapshot') && method === 'GET' && res.ok) return res;
     let d = {};

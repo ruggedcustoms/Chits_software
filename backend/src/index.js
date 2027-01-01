@@ -60,9 +60,26 @@ function dbError(err) {
   return null;
 }
 
+// MRJ's own site (mrjchits.co.in) runs on another server that has no WhatsApp part: its office app sends only its
+// WhatsApp requests here (the same MRJ database, the same sign-in), so those answers may be read from that site.
+const WA_ORIGINS = ['https://mrjchits.co.in', 'https://www.mrjchits.co.in'];
+const corsOf = (o) => ({ 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'authorization, content-type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' });
+
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
+    const url = new URL(request.url), origin = request.headers.get('origin') || '';
+    if (WA_ORIGINS.includes(origin) && url.pathname.startsWith('/api/wa')) {
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsOf(origin) });
+      const res = await handle(request, env, url), out = new Response(res.body, res);
+      for (const [k, v] of Object.entries(corsOf(origin))) out.headers.set(k, v);
+      return out;
+    }
+    return handle(request, env, url);
+  },
+};
+
+async function handle(request, env, url) {
+  {
     let pathMatched = false;
     for (const r of routes) {
       const m = url.pathname.match(r.re);
@@ -96,5 +113,5 @@ export default {
       }
     }
     return pathMatched ? json({ error: 'Method not allowed' }, 405) : json({ error: 'Not found' }, 404);
-  },
-};
+  }
+}
