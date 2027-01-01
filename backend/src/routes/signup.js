@@ -31,7 +31,7 @@ export async function codeSender(env, db, companyId) {
   if (!r || !r.code) return null;
   const C = String(r.code).toUpperCase().replace(/[^A-Z0-9]/g, '_');
   const token = env['META_WA_' + C + '_TOKEN'], phone = env['META_WA_' + C + '_PHONE'] || META_PHONE[C], tpl = env['META_WA_' + C + '_CODE_TPL'];
-  const lang = env['META_WA_' + C + '_CODE_LANG'] || 'en', cm = env['CHATMITRA_' + C + '_TOKEN'];
+  const lang = env['META_WA_' + C + '_CODE_LANG'] || 'en', cm = String(env['CHATMITRA_' + C + '_TOKEN'] || '').replace(/^\s*Bearer\s+/i, '').replace(/[^\x21-\x7e]/g, '');
   if (cm && tpl) return { cm, tpl, lang };
   return token && phone && tpl ? { token, phone, tpl, lang } : null;
 }

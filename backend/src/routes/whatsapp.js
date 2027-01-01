@@ -17,15 +17,16 @@ const META_IDS = { SHAKAMBARI: { phone: '1515070351690683', waba: '2250815492134
 const canSend = (ctx) => !!(ctx.perms.all || ctx.perms.members);
 const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f]+/g, ' ').replace(/\s{4,}/g, '   ').trim().slice(0, n);
 
-// how this company sends: { via: 'chatmitra', key, meta } or { via: 'meta', token, phone, waba } or { via: 'interakt', key } or null
+// how this company sends: { via: 'chatmitra', key } (the number is on ChatMitra's account, so Meta's own listing does not apply) or { via: 'meta', token, phone, waba } or { via: 'interakt', key } or null
 async function keyOf(env, db, companyId) {
   const r = await db.prepare('SELECT code FROM companies WHERE id = ?').bind(companyId).first();
   if (!r || !r.code) return null;
   const C = String(r.code).toUpperCase().replace(/[^A-Z0-9]/g, '_'), ids = META_IDS[C] || {};
   const token = env['META_WA_' + C + '_TOKEN'], phone = env['META_WA_' + C + '_PHONE'] || ids.phone, waba = env['META_WA_' + C + '_WABA'] || ids.waba;
   const meta = token && phone ? { via: 'meta', token, phone, waba } : null;
-  const cm = env['CHATMITRA_' + C + '_TOKEN'];
-  if (cm) return { via: 'chatmitra', key: cm, meta };
+  // the key as pasted may carry spaces, a line break or a leading 'Bearer ', which a request header cannot take
+  const cm = String(env['CHATMITRA_' + C + '_TOKEN'] || '').replace(/^\s*Bearer\s+/i, '').replace(/[^\x21-\x7e]/g, '');
+  if (cm) return { via: 'chatmitra', key: cm };
   if (meta) return meta;
   const key = env['INTERAKT_' + C + '_KEY'];
   return key ? { via: 'interakt', key } : null;
@@ -130,7 +131,7 @@ const phoneOf = (p) => { const d = String(p || '').replace(/\D/g, '').replace(/^
 async function status({ env, ctx }) {
   if (!canSend(ctx)) throw forbidden();
   const db = env.DB;
-  const k = await keyOf(env, db, ctx.companyId), mk = k && (k.via === 'meta' ? k : k.meta), info = mk ? await metaInfo(mk) : {};
+  const k = await keyOf(env, db, ctx.companyId), mk = k && k.via === 'meta' ? k : null, info = mk ? await metaInfo(mk) : {};
   const { results } = await db.prepare('SELECT id, kind, tpl, target, note, test, total, sent, failed, status, made_by, created_at FROM wa_sends WHERE company_id = ? ORDER BY created_at DESC LIMIT 15').bind(ctx.companyId).all();
   return json({ on: !!k, via: k ? k.via : '', batch: BATCH, recent: results, ...info });
 }
