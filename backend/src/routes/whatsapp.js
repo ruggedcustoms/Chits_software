@@ -161,9 +161,17 @@ async function create({ request, env, ctx }) {
   }
   // receipt PDFs are kept for WhatsApp to fetch, then removed
   await db.prepare('DELETE FROM wa_docs WHERE company_id = ? AND created_at < ?').bind(c, new Date(Date.now() - DOC_DAYS * 864e5).toISOString()).run();
-  const id = newId();
+  const id = newId(), by = ctx.user?.username || ctx.user?.name || null;
+  // the daily birthday wishes the office app sends by itself: once for each day, even when two people open the app together
+  if (b.auto && kind === 'bday' && !test) {
+    const r = await db.prepare(`INSERT INTO wa_sends (id, company_id, day, kind, tpl, lang, target, note, image, mime, test, total, made_by, created_at)
+      SELECT ?, ?, ?, 'bday', ?, ?, 'Automatic', ?, NULL, NULL, 0, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM wa_sends WHERE company_id = ? AND kind = 'bday' AND target = 'Automatic' AND note = ? AND test = 0)`)
+      .bind(id, c, day, tpl, lang, note || null, total, by, nowIso(), c, note || '').run();
+    if (!r.meta || !r.meta.changes) return json({ skip: true });
+    return json({ id, batch: BATCH });
+  }
   await db.prepare('INSERT INTO wa_sends (id, company_id, day, kind, tpl, lang, target, note, image, mime, test, total, made_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, c, day, kind, tpl, lang, target || null, note || null, img, mime, test, total, ctx.user?.username || ctx.user?.name || null, nowIso()).run();
+    .bind(id, c, day, kind, tpl, lang, target || null, note || null, img, mime, test, total, by, nowIso()).run();
   return json({ id, batch: BATCH });
 }
 

@@ -852,6 +852,8 @@
     await sdLoad();
     mvSoon(8000);
     setTimeout(opTick, 5000);
+    // the office's automatic WhatsApp messages of the day (birthday wishes), the first time the app is opened that day
+    if (SH.canEdit && (st.me.perms.all || st.me.perms.members) && typeof waAutoRun === 'function') setTimeout(() => { waAutoRun().catch((e) => console.warn('WhatsApp automatic', e)); }, 15000);
   }
 
   // ---- saving ----
