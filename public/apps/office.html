@@ -2727,9 +2727,10 @@ function rcAmtUpdate(){const val=(c,id)=>{const e=document.querySelector(c+'[dat
  askConfirm('Change '+ch.length+' receipt'+(ch.length>1?'s':'')+'? '+ch.slice(0,8).map(c=>rcNo(c.r)+': '+what(c)).join('; ')+(ch.length>8?' and '+(ch.length-8)+' more':'')+'.',()=>{
   ch.forEach(c=>{const r=c.r,w=what(c);if(c.debit!==(r.debit||'')&&r.chqSt&&r.chqSt.acct&&c.debit)r.chqSt=Object.assign({},r.chqSt,{acct:c.debit});r.amount=c.amt;r.mode=c.mode;r.debit=c.debit;log('Edited receipt '+rcNo(r)+': '+w+' (from the receipts list)')});BPL=null;save();note(ch.length+' receipt'+(ch.length>1?'s':'')+' updated.')})}
 function delReceipt(id){const r=S.receipts.find(x=>x.id===id);if(!r)return;{const lm=lockMsg(r.date);if(lm)return note(lm,'bad')}
- askConfirm('Delete receipt '+r.no+' for '+inr(r.amount)+' permanently? It will be removed from all records and reports and cannot be brought back. (Use Cancel instead if you want it to stay in the records marked as cancelled.)',()=>{
+ /* a receipt the member app made for a payment received online: the money is in the bank, so deleting it leaves the member owing it again */
+ askConfirm((r.op?'WARNING: receipt '+rcNo(r)+' was made by the member app for '+inr(r.amount)+' the member PAID ONLINE ('+r.mode+', ref '+((r.chq&&r.chq.no)||r.tr||'')+'). The money is received. If you delete it, the member\u2019s account will show this amount as not paid. Do not delete it to free the receipt number for another receipt: give the other receipt the next number instead. Only delete it if the payment was refunded or this receipt is a duplicate. ':'')+'Delete receipt '+rcNo(r)+' for '+inr(r.amount)+' permanently? It will be removed from all records and reports and cannot be brought back. (Use Cancel instead if you want it to stay in the records marked as cancelled.)',()=>{
   S.future.forEach(f=>{f.adj=(f.adj||[]).filter(a=>a.rid!==id)});(S.pdcs||[]).forEach(x=>{if(x.rid===id){x.status='Pending';delete x.rid;delete x.passedOn}});(S.transfers||[]).forEach(x=>{if(x.rid===id)delete x.rid});
-  S.receipts=S.receipts.filter(x=>x.id!==id);log('Deleted receipt '+rcNo(r)+' ('+inr(r.amount)+')');save();note('Receipt '+rcNo(r)+' deleted.')})}
+  S.receipts=S.receipts.filter(x=>x.id!==id);log('Deleted receipt '+rcNo(r)+' ('+inr(r.amount)+')'+(r.op?' made by the member app for an online payment (order '+r.op+')':''));save();note('Receipt '+rcNo(r)+' deleted.')})}
 function fDelete(id){const f=S.future.find(x=>x.id===id);if(!f)return;if((f.adj||[]).length)return note('This advance receipt has been adjusted against installments. Delete or cancel those adjustments first.','bad');
  askConfirm('Delete advance receipt F'+f.no+' for '+inr(f.amount)+' permanently? It cannot be brought back.',()=>{S.future=S.future.filter(x=>x.id!==id);log('Deleted advance receipt F'+f.no);save();note('Advance receipt deleted.')})}
 /* correct a saved bid payment: date, mode, bank, cheque / UTR, paid to, narration and amount (within the prize).
@@ -7310,6 +7311,14 @@ nfxj5s1j1d uxabtlij1d e4am4xuj1d 1jmrmawj1d`.split(/\s+/));
  /* Sri Shakambari: the due template with subscription and penalty in blanks of their own, approved 01-01-2027 */
  if(!S.fixes.includes('wa-due-pen-shak')&&/shakambari/i.test(S.company||'')){const n='chit_due_penalty_20270101131101';S.waTpl=S.waTpl||{};
   S.waTpl.due=Object.assign({},S.waTpl.due||{},{n,l:'en_US',rs:1,sep:1});S.waKnown=[...new Set((S.waKnown||[]).concat([n]))];S.fixes.push('wa-due-pen-shak');save()}
+ /* Sri Shakambari, KP-5/37: the member app payment of 22-12-2026 (Cashfree order CM2612221930300EA4C968, UPI 226332083783, 42,750) got receipt 27/3038,
+    which was deleted on 24-12-2026 so that the number could be used for another receipt. The receipt is made again, dated 22-12-2026, with the next free number. */
+ if(!S.fixes.includes('sk-op-kp537')&&/shakambari/i.test(S.company||'')){const id='CM2612221930300EA4C968',e=S.enrolls.find(x=>x.id==='vrymazjgpk');
+  if(e&&G(e.gid)&&G(e.gid).name==='KP-5'&&String(e.ticket)==='37'&&!opRcs(id).length){
+   opPost({id,items:[{chit:'vrymazjgpk',group:'KP-5',ticket:37,amount:42750,fee:0}],paid_at:'2026-12-22T14:01:06.000Z',pay_group:'upi',bank_ref:'226332083783',cf_payment_id:'7341719668'});
+   opRcs(id).forEach(r=>{if(r.date!=='2026-12-22'){r.date=r.trDate='2026-12-22';r.chq.date='2026-12-22'}});
+   const r=opRcs(id)[0];if(r)FIXMSG=(FIXMSG?FIXMSG+' ':'')+'Receipt '+rcNo(r)+' (₹42,750, KP-5/37, online payment of 22-12-2026) made again.';RIX=null}
+  S.fixes.push('sk-op-kp537');save()}
  /* MRJ Chits, MCP-16/5 (ANAND.R) from the old software's cancelled member account copy: enrolled 06-12-2018, 23 installments paid (46,675: the 2,500 advance adjusted on 03-12-2018
     and 22 cash receipts of 10-01-2019 to 31-03-2021), cancelled 12-10-2022 (CMEM/119) with the whole 46,675 refunded by Indian Bank cheque 011727 (CMP/100).
     The receipts were never entered because the ticket was not enrolled. The cancellation and refund were entered as vouchers JV 400 and BP 1976; they become the ticket's
