@@ -5908,7 +5908,12 @@ function npKind(k){NP.kind=k;if(k!=='notice'){const w=NPT[k][NP.lang];NP.title=w
 function npLang(l){NP.lang=l;if(NP.kind!=='notice'){const w=NPT[NP.kind][l];NP.title=w[0];NP.body=w[1]}render()}
 /* the coming auction date of a group (as the member app shows it) */
 function npNext(g){const as=auctionsOf(g.id).slice().sort((a,b)=>a.no-b.no),k=as.length,last=as[k-1];if(k>=num(g.n)||gIsClosed(g))return'';
- let n='';if(last&&last.nextDate&&last.nextDate>=today())n=last.nextDate;else{try{n=iso(schedDate(g,k+1))}catch(e){n=''}}return n&&n>=today()?n:''}
+ let n='';if(last&&last.nextDate&&last.nextDate>=today())n=last.nextDate;else{try{n=iso(schedDate(g,k+1))}catch(e){n=''}
+  /* a monthly group whose auctions are really held on another day of the month than its auction day (at least 3 of its last 4 on the same day):
+     the next one is expected on that day, in the month after the last auction */
+  const l4=as.slice(-4).filter(x=>x.date);if(n&&last&&last.date&&l4.length>=3&&(!g.atype||g.atype==='Monthly')){const c={};l4.forEach(x=>{const d=+x.date.slice(8);c[d]=(c[d]||0)+1});
+   const [dd,cn]=Object.entries(c).sort((p,q)=>q[1]-p[1])[0],day=+dd;if(cn>=3&&day!==+n.slice(8)){const [y,m]=last.date.split('-').map(Number),lm=new Date(y,m+1,0).getDate(),x=iso(new Date(y,m,Math.min(day,lm)));if(x>last.date)n=x}}}
+ return n&&n>=today()?n:''}
 function pageNotify(){const P=NP;if(!P.st&&!P.loading&&window.cmApi)npLoad();const s=P.st,K=P.kind;
  const gl=(S.groups||[]).filter(g=>!gIsClosed(g)&&g.name).sort((a,b)=>a.name.localeCompare(b.name));
  if(P.title==null)P.title='';if(P.body==null)P.body='';
@@ -7320,6 +7325,9 @@ nfxj5s1j1d uxabtlij1d e4am4xuj1d 1jmrmawj1d`.split(/\s+/));
  /* Sri Shakambari: the corrected auction notice (the first one read "Offi ce"), approved 02-01-2027; the old one leaves the pick-list */
  if(!S.fixes.includes('wa-auc2-shak')&&/shakambari/i.test(S.company||'')){const n='chit_auction_notice_20270102120332',old='chit_auction_notice_20261230175634';S.waTpl=S.waTpl||{};
   S.waTpl.auction=Object.assign({},S.waTpl.auction||{},{n,l:'en_US'});S.waKnown=[...new Set((S.waKnown||[]).filter(x=>x!==old).concat([n]))];S.fixes.push('wa-auc2-shak');save()}
+ /* Sri Shakambari, JP-14: auction 30 (07-12-2026) had the next auction date typed as 07-01-2027; JP-14's auctions are on the 10th (owner, 02-01-2027) */
+ if(!S.fixes.includes('sk-jp14-next')&&/shakambari/i.test(S.company||'')){const g=S.groups.find(x=>x.name==='JP-14'),a=g&&S.auctions.find(x=>x.gid===g.id&&x.no===30);
+  if(a&&a.nextDate==='2027-01-07'){a.nextDate='2027-01-10';log('JP-14 auction 30: next auction date 07-01-2027 changed to 10-01-2027 (one-time correction)')}S.fixes.push('sk-jp14-next');save()}
  /* Sri Shakambari, KP-5/37: the member app payment of 22-12-2026 (Cashfree order CM2612221930300EA4C968, UPI 226332083783, 42,750) got receipt 27/3038,
     which was deleted on 24-12-2026 so that the number could be used for another receipt. The receipt is made again, dated 22-12-2026, with the next free number. */
  if(!S.fixes.includes('sk-op-kp537')&&/shakambari/i.test(S.company||'')){const id='CM2612221930300EA4C968',e=S.enrolls.find(x=>x.id==='vrymazjgpk');
