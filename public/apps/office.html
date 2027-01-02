@@ -5980,10 +5980,10 @@ const waAt=g=>{const t=g&&g.aTimeFrom?t12(g.aTimeFrom):String(S.waAucTime||'').t
 const waT=k=>((S.waTpl||(S.waTpl={}))[k]||(S.waTpl[k]={n:'',l:'en'}));
 const waMob=m=>{const d=String(m||'').replace(/\D/g,'').replace(/^(91|0)(?=[6-9]\d{9}$)/,'');return /^[6-9]\d{9}$/.test(d)?d:''};
 /* who gets the message, one per mobile number (a member with several chits gets one message with them all) */
-function waList(){const K=WA.kind,out=new Map(),gl=(S.groups||[]).filter(g=>!gIsClosed(g)&&(!WA.g||g.name===WA.g)),lim=iso(new Date(Date.now()+WA.days*864e5)),msg=String(WA.msg||'').trim();let nomob=0,done=0;
+function waList(){const K=WA.kind,out=new Map(),WG=(K==='auction'||K==='receipt')&&/^__/.test(WA.g||'')?'':WA.g||'',gl=(S.groups||[]).filter(g=>g.name&&(WG==='__all'?true:WG==='__closed'?gIsClosed(g):WG?g.name===WG:!gIsClosed(g))),lim=iso(new Date(Date.now()+WA.days*864e5)),msg=String(WA.msg||'').trim();let nomob=0,done=0;
  if(K==='agent'){agents().forEach(p=>{const m=waMob(pmob(p));if(!m){nomob++;return}if(!out.has(m))out.set(m,{phone:m,ref:'m:'+m,name:p.name,values:[p.name,msg]})});return{list:[...out.values()],nomob,done}}
  /* receipt confirmation: one message per receipt of the chosen day, leaving out ones already confirmed (by SMS or WhatsApp) */
- if(K==='receipt'){const d=WA.rdate||today(),l=[];S.receipts.forEach(r=>{if(r.cancel||isAdjMode(r.mode)||r.date!==d)return;const x=rcMsgRow(r);if(!x||(WA.g&&x.g.name!==WA.g))return;
+ if(K==='receipt'){const d=WA.rdate||today(),l=[];S.receipts.forEach(r=>{if(r.cancel||isAdjMode(r.mode)||r.date!==d)return;const x=rcMsgRow(r);if(!x||(WG&&x.g.name!==WG))return;
    if(smLast(x.key)||r.smsAt){done++;return}const m=waMob(pmob(x.p));if(!m){nomob++;return}
    l.push({phone:m,ref:x.key,name:x.p.name,values:[x.p.name,inr(r.amount),x.g.name+'/'+r.ticket,String(rcNo(r)),dmy(r.date)],_x:x,_t:'rc'})});
   return{list:l.sort((a,b)=>(a._x.rc.no||0)-(b._x.rc.no||0)),nomob,done}}
@@ -5993,7 +5993,7 @@ function waList(){const K=WA.kind,out=new Map(),gl=(S.groups||[]).filter(g=>!gIs
    if(!out.has(m))out.set(m,{phone:m,ref:x.key,name:p.name,values:[p.name],_x:x,_t:'bday'})});return{list:[...out.values()],nomob,done}}
  gl.forEach(g=>{const nx=K==='auction'?npNext(g):'';if(K==='auction'&&!(nx&&(WA.g||nx<=lim)))return;
   enrollsOf(g.id).forEach(e=>{if(e.pid==='CO')return;const p=P(e.pid);if(!p)return;const m=waMob(pmob(p));
-   let amt=0,bal=0,pen=0;if(K==='due'){const L=ledger(g,e.ticket);if(!L)return;bal=Math.max(0,L.balance);pen=L.penDue||0;amt=bal+pen;if(amt<=0.5)return}
+   let amt=0,bal=0,pen=0;if(K==='due'){const L=ledger(g,e.ticket);if(!L)return;bal=Math.max(0,L.balance);pen=gIsClosed(g)?0:L.penDue||0;amt=bal+pen;if(amt<=0.5)return}/* closed groups: the subscription only, no penalty */
    if(!m){nomob++;return}
    /* dues and auction notices: one message for each ticket (as in the old software); the others one for each mobile number */
    const per=K==='due'||K==='auction',key=per?m+'|'+g.id+'|'+e.ticket:m;
@@ -6005,7 +6005,7 @@ function waList(){const K=WA.kind,out=new Map(),gl=(S.groups||[]).filter(g=>!gIs
  const list=[...out.values()].map(o=>({phone:o.phone,ref:o.ref||'m:'+o.phone,name:o.name,values:K==='due'?(waT('due').sep?[o.name,o.tk.join(', '),inr(o.bal),inr(o.pen),inr(o.amt)]:[o.name,inr(o.amt),o.tk.join(', ')]):K==='auction'?[o.name,o.gt,dmy(o.d)+waAt(o.g)]:K==='festival'?[o.name,fest]:[o.name,msg]}));
  return{list,nomob,done}}
 function pageWa(){const W=WA;if(!W.st&&!W.loading&&window.cmApi)waLoad();const s=W.st,K=W.kind,T=waT(K),D=waD(K,T);
- const gl=(S.groups||[]).filter(g=>!gIsClosed(g)&&g.name).sort(gNameCmp),r=waList(),sel=r.list.filter(x=>!WA.unsel[x.ref]),ex=sel[0]||r.list[0];
+ const gl=(S.groups||[]).filter(g=>!gIsClosed(g)&&g.name).sort(gNameCmp),gc=(S.groups||[]).filter(g=>gIsClosed(g)&&g.name).sort(gNameCmp),r=waList(),sel=r.list.filter(x=>!WA.unsel[x.ref]),ex=sel[0]||r.list[0];
  const tl=(s&&s.tpls||[]).filter(t=>t.status==='APPROVED'),TI=tl.find(t=>t.name===T.n&&t.lang===T.l),pend=(s&&s.tpls||[]).filter(t=>t.status!=='APPROVED');
  return utHead('Send WhatsApp','Messages on WhatsApp to members (from their mobile number in the member record) and to collection agents, sent from the company’s own WhatsApp Business number.')+`<div class="card">
  ${!window.cmApi?'<p class="muted" style="margin:0">Needs the office app to be online.</p>':!s?`<p class="muted" style="margin:0">${W.err?esc(W.err):'Checking…'}</p>`:`
@@ -6017,7 +6017,7 @@ function pageWa(){const W=WA;if(!W.st&&!W.loading&&window.cmApi)waLoad();const s
  ${K==='receipt'?`<label class="f">Receipts of<input type="date" value="${esc(W.rdate||today())}" onchange="WA.rdate=this.value;render()"></label><label class="f" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" style="width:auto" ${waPdfOn(TI)?'checked':''} onchange="WA.pdf=this.checked?1:0;render()"> Attach the receipt PDF (template with a Document header)</label>`:''}
  ${K==='bday'?`<label class="f">Birthdays on<input type="date" value="${esc(W.bdate||today())}" onchange="WA.bdate=this.value;render()"></label><label class="f" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" style="width:auto" ${(S.waAuto||{}).bday?'checked':''} onchange="S.waAuto=S.waAuto||{};S.waAuto.bday=this.checked?1:0;log('Automatic birthday wishes on WhatsApp turned '+(this.checked?'on':'off'));save();render()"> Send by itself every day (when the office app is first opened that day)</label>`:''}
  ${K==='festival'?`<label class="f">Festival name (fills {{2}})<input value="${esc(W.fest)}" maxlength="60" placeholder="e.g. Ugadi, Deepavali" oninput="WA.fest=this.value" onchange="render()"></label><label class="f" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" style="width:auto" ${W.festAg?'checked':''} onchange="WA.festAg=this.checked?1:0;render()"> Collection agents too</label>`:''}
- ${D.to==='members'&&K!=='bday'?`<label class="f">${K==='receipt'?'Group':'Send to'}<select onchange="WA.g=this.value;render()"><option value="">${K==='auction'?'Every group with an auction soon':'All running groups'}</option>${gl.map(g=>`<option value="${esc(g.name)}" ${W.g===g.name?'selected':''}>Members of ${esc(g.name)}</option>`).join('')}</select></label>`:''}
+ ${D.to==='members'&&K!=='bday'?`<label class="f">${K==='receipt'?'Group':'Send to'}<select onchange="WA.g=this.value;render()"><option value="">${K==='auction'?'Every group with an auction soon':'All running groups'}</option>${gl.map(g=>`<option value="${esc(g.name)}" ${W.g===g.name?'selected':''}>Members of ${esc(g.name)}</option>`).join('')}${K==='auction'||K==='receipt'?'':`<option value="__closed" ${W.g==='__closed'?'selected':''}>Members of all closed groups</option><option value="__all" ${W.g==='__all'?'selected':''}>All members (running and closed groups)</option>${gc.length?`<optgroup label="Closed groups">${gc.map(g=>`<option value="${esc(g.name)}" ${W.g===g.name?'selected':''}>Members of ${esc(g.name)} (closed)</option>`).join('')}</optgroup>`:''}`}</select></label>`:''}
  ${K==='auction'?`<label class="f">Usual auction time (groups with no time of their own)<input value="${esc(S.waAucTime||'')}" maxlength="20" placeholder="e.g. 05:00 PM" onchange="S.waAucTime=this.value.trim();save();render()"></label>`:''}${K==='auction'&&!W.g?`<label class="f">Auction within<select onchange="WA.days=+this.value;render()">${[1,2,3,5,7].map(n=>`<option value="${n}" ${W.days===n?'selected':''}>the next ${n} day${n>1?'s':''}</option>`).join('')}</select></label>`:''}</div>
  ${D.pic?`<div class="fg">${K==='festival'?'':`<label class="f w2">Your message (fills {{2}})<textarea rows="3" maxlength="900" oninput="WA.msg=this.value">${esc(W.msg)}</textarea></label>`}
   <label class="f">Picture (only if the template has an Image header)<input type="file" accept="image/jpeg,image/png" onchange="waFile(this)"></label></div>
@@ -6043,6 +6043,8 @@ function waSample(K,mob){if(K==='receipt')return null;const m=waMob(mob),p=m&&S.
 function waRe(){const b=$('wa_tb'),t=b?b.scrollTop:0,y=scrollY;render();scrollTo(0,y);const n=$('wa_tb');if(n)n.scrollTop=t}
 function waSel(ref,on){if(on)delete WA.unsel[ref];else WA.unsel[ref]=1;waRe()}
 function waSelAll(on){WA.unsel={};if(!on)waList().list.forEach(x=>WA.unsel[x.ref]=1);waRe()}
+/* the chosen members, in words (kept with the send) */
+const waTgt=()=>{const K=WA.kind,g=WA.g||'';if(/^__/.test(g)&&(K==='auction'||K==='receipt'))return'';return g==='__closed'?'Closed groups':g==='__all'?'All groups':g};
 const waPdfOn=TI=>WA.pdf!=null?!!WA.pdf:TI?TI.head==='DOCUMENT':/pdf/i.test(((S.waTpl||{}).receipt||{}).n||'');
 async function waLoad(){WA.loading=1;try{WA.st=await window.cmApi('GET','/wa/status');WA.err=''}catch(e){WA.err=e.message||String(e)}WA.loading=0;if(ui.page==='wa')render()}
 function waFile(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image;im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
@@ -6076,10 +6078,10 @@ async function waGo(test,auto){const W=WA,K=W.kind,T=waT(K);if(W.busy)return;
  if((K==='notice'||K==='agent')&&!String(W.msg||'').trim())return note('Write your message.','bad');
  let {list}=waList();{const ls=list.filter(x=>!W.unsel[x.ref]);if(!test||ls.length)list=ls}if(!list.length&&test){const x=waSample(K,W.test);if(x)list=[x]}if(!list.length)return note('Nobody to send to.','bad');
  if(test){const m=waMob(W.test);if(!m)return note('Write a proper 10-digit mobile number for the test.','bad');list=[Object.assign({},list[0],{phone:m})]}
- else if(!auto&&!confirm('Send "'+WAK[K].l+'" on WhatsApp to '+list.length+' '+(K==='agent'?'agent':K==='receipt'?'receipt':K==='due'||K==='auction'?'ticket':'mobile number')+(list.length===1?'':'s')+(W.g&&K!=='bday'?' ('+W.g+')':'')+'?\n\nTemplate: '+T.n+'\nMeta charges for each message. This cannot be taken back once sent.'))return;
+ else if(!auto&&!confirm('Send "'+WAK[K].l+'" on WhatsApp to '+list.length+' '+(K==='agent'?'agent':K==='receipt'?'receipt':K==='due'||K==='auction'?'ticket':'mobile number')+(list.length===1?'':'s')+(W.g&&K!=='bday'&&waTgt()?' ('+waTgt()+')':'')+'?\n\nTemplate: '+T.n+'\nMeta charges for each message. This cannot be taken back once sent.'))return;
  W.busy=1;W.stop=0;W.prog='Starting…';render();const pp=()=>{const e=$('wa_pp');if(e)e.textContent=W.prog};
  let id='',sent=0,bad=[],stopped=false;
- try{const r=await window.cmApi('POST','/wa',{kind:K,tpl:T.n,lang:T.l||'en',target:K==='agent'||K==='bday'?'':K==='festival'?String(W.fest||'').trim().slice(0,40):W.g||'',note:K==='notice'||K==='agent'?W.msg:K==='festival'?W.fest:K==='receipt'?W.rdate||today():K==='bday'?W.bdate||today():'',image:WAK[K].pic&&W.file||'',total:list.length,test:test?1:0,auto:auto?1:0});if(r.skip){W.busy=0;W.prog='';return}id=r.id;const B=r.batch||20,byRef=new Map(list.map(it=>[it.ref,it]));let logged=0;
+ try{const r=await window.cmApi('POST','/wa',{kind:K,tpl:T.n,lang:T.l||'en',target:K==='agent'||K==='bday'?'':K==='festival'?String(W.fest||'').trim().slice(0,40):waTgt(),note:K==='notice'||K==='agent'?W.msg:K==='festival'?W.fest:K==='receipt'?W.rdate||today():K==='bday'?W.bdate||today():'',image:WAK[K].pic&&W.file||'',total:list.length,test:test?1:0,auto:auto?1:0});if(r.skip){W.busy=0;W.prog='';return}id=r.id;const B=r.batch||20,byRef=new Map(list.map(it=>[it.ref,it]));let logged=0;
   let q=list.slice(),tries=0;const pdf=K==='receipt'&&waPdfOn(TI),BB=pdf?Math.min(B,5):B,docs=new Map();
   /* the receipt PDF of each person, made once (also when WhatsApp was busy and the batch goes again) */
   const docOf=async it=>{if(!docs.has(it.ref)){const rc=it._x&&it._x.rc;if(!rc)throw new Error('Receipt not found for '+it.name);const b=await rcPdf(rc,'WhatsApp');docs.set(it.ref,await b64Of(b))}return docs.get(it.ref)};
@@ -6093,7 +6095,7 @@ async function waGo(test,auto){const W=WA,K=W.kind,T=waT(K);if(W.busy)return;
    /* about 240 messages a minute, well inside WhatsApp's limits */
    if(q.length)await new Promise(z=>setTimeout(z,Math.max(0,(pdf?1500:5000)-(Date.now()-t0))))}
   await window.cmApi('POST','/wa/'+id+'/done',{stopped});
-  if(!test)log('WhatsApp sent ('+WAK[K].l+(auto?', automatic':'')+', template '+T.n+') to '+(K==='agent'?'agents':W.g||'all')+': '+sent+' of '+list.length);
+  if(!test)log('WhatsApp sent ('+WAK[K].l+(auto?', automatic':'')+', template '+T.n+') to '+(K==='agent'?'agents':waTgt()||'all')+': '+sent+' of '+list.length);
   note((test?'Test ':'')+'WhatsApp sent to '+sent+' of '+list.length+'.'+(stopped?' Stopped before the end.':'')+(bad.length?' Not sent: '+bad.slice(0,3).map(b=>(b.name||b.phone)+' ('+b.error+')').join('; ')+(bad.length>3?' and '+(bad.length-3)+' more (see Sent before).':''):''),bad.length&&!sent?'bad':'');
   if(!test&&WAK[K].pic){W.msg='';W.file=null}}
  catch(e){if(auto)console.warn('WhatsApp automatic',e);else note(e.message||String(e),'bad');if(id)try{await window.cmApi('POST','/wa/'+id+'/done',{stopped:true,error:e.message||''})}catch(x){}}
